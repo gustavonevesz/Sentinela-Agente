@@ -23,6 +23,117 @@ namespace Sentinela.Server.Assets.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Sentinela.Server.Agents.AgentInstallation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("HardwareUuid")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasFilter("\"RevokedAt\" IS NULL");
+
+                    b.ToTable("installations", "agent");
+                });
+
+            modelBuilder.Entity("Sentinela.Server.Agents.EnrollmentGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowHardwareMismatch")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ReplaceExisting")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("SectorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("enrollments", "agent");
+                });
+
+            modelBuilder.Entity("Sentinela.Server.Agents.PulseState", b =>
+                {
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastInventoryAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RequestInventory")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("InstallationId");
+
+                    b.HasIndex("LastSeenAt");
+
+                    b.ToTable("installation_state", "pulse", t =>
+                        {
+                            t.HasCheckConstraint("CK_pulse_sequence", "\"Sequence\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Sentinela.Server.Assets.Asset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -146,6 +257,9 @@ namespace Sentinela.Server.Assets.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("InstallationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("ObservedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -160,6 +274,8 @@ namespace Sentinela.Server.Assets.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("InstallationId");
 
                     b.HasIndex("AssetId", "ObservedAt");
 
@@ -254,6 +370,33 @@ namespace Sentinela.Server.Assets.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sentinela.Server.Agents.AgentInstallation", b =>
+                {
+                    b.HasOne("Sentinela.Server.Assets.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sentinela.Server.Agents.EnrollmentGrant", b =>
+                {
+                    b.HasOne("Sentinela.Server.Assets.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sentinela.Server.Agents.PulseState", b =>
+                {
+                    b.HasOne("Sentinela.Server.Agents.AgentInstallation", null)
+                        .WithOne()
+                        .HasForeignKey("Sentinela.Server.Agents.PulseState", "InstallationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Sentinela.Server.Assets.Asset", b =>
                 {
                     b.HasOne("Sentinela.Server.Assets.Asset", null)
@@ -286,6 +429,11 @@ namespace Sentinela.Server.Assets.Migrations
                         .HasForeignKey("AssetId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Sentinela.Server.Agents.AgentInstallation", null)
+                        .WithMany()
+                        .HasForeignKey("InstallationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Sentinela.Server.Assets.ObservedAddress", b =>

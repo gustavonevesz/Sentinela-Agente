@@ -59,7 +59,7 @@ internal sealed class AssetWriter(AssetData db, IdentityStore identity)
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         // Coordinate with Identity before checking the author's current permissions.
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock_shared(193635, 2)", cancellation);
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(193635, 3)", cancellation);
+        await AcquireAssetLockAsync(db, cancellation);
         var current = await identity.CurrentAsync(IdentityAuthentication.SessionId(context), cancellation);
         if (current is null || !Permissions(current.Account).Contains(AssetManage))
         {
@@ -71,6 +71,9 @@ internal sealed class AssetWriter(AssetData db, IdentityStore identity)
         await transaction.CommitAsync(cancellation);
         return result;
     }
+
+    public static Task<int> AcquireAssetLockAsync(AssetData database, CancellationToken cancellation) =>
+        database.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(193635, 3)", cancellation);
 
     public void Record(HttpContext context, Guid subject, Guid actor, DateTimeOffset now,
         string action, string? before, string after, bool asset = true)

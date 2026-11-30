@@ -40,7 +40,7 @@ GRANT USAGE ON SCHEMA foundation TO sentinela_runtime;
 GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
 ```
 
-Na mesma sessão, aplique [identity-grants.sql](../../infrastructure/postgres/identity-grants.sql) e [asset-grants.sql](../../infrastructure/postgres/asset-grants.sql) após a migration. Em bancos de fases anteriores, execute novamente `--migrate` e aplique os novos grants antes de verificar a prontidão.
+Na mesma sessão, aplique [identity-grants.sql](../../infrastructure/postgres/identity-grants.sql), [asset-grants.sql](../../infrastructure/postgres/asset-grants.sql) e [agent-grants.sql](../../infrastructure/postgres/agent-grants.sql) após a migration. Em bancos de fases anteriores, execute novamente `--migrate` e aplique os novos grants antes de verificar a prontidão.
 
 ## Primeira conta e verificação de contatos
 
@@ -73,5 +73,7 @@ Use `-Dotnet` com o caminho completo do executável quando ele estiver fora do P
 Acrescente `-IncludeIdentity` para exercitar o bootstrap, login, CSRF, contas, papéis, sessões, verificação de e-mail/telefone, recuperação, desativação e trilha de auditoria com dados descartáveis.
 
 Use `-IncludeAssets` para executar também os testes de patrimônio e inventário, incluindo permissões, duplicidade, ordenação numérica de IP, atualização do filtro, histórico e preservação de observações após substituição.
+
+Use `-IncludeAgent` para exercitar cadastro, Worker sintético, Pulse, reativação e revogação. Compile os projetos do [agente Windows](../agent/windows-agent.md) antes do teste.
 
 Para incluir o smoke em navegador, disponibilize Microsoft Edge e configure `SENTINELA_BROWSER_MODULE` com o caminho absoluto para o pacote `playwright-core` em uma pasta de ferramentas local. Mantenha `node` no PATH. O teste usa o Edge em modo headless e recebe credenciais sintéticas pela entrada padrão.

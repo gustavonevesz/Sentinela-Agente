@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Sentinela.Contracts;
 
 namespace Sentinela.Server.Assets;
 
@@ -7,15 +8,11 @@ internal sealed record SectorInput(string? Name, string? Floor, string? Color, b
 internal sealed record AssetInput(string? Code, Guid SectorId);
 internal sealed record TransferInput(Guid SectorId, Guid ExpectedVersion);
 internal sealed record StateInput(string? State, Guid? SuccessorId, Guid ExpectedVersion);
-internal sealed record InventoryInput(Guid Id, DateTimeOffset ObservedAt, string? Hostname, string? Model,
-    string? Manufacturer, string? Serial, Guid? HardwareUuid, string? OperatingSystem, string? User,
-    InterfaceInput?[]? Interfaces);
-internal sealed record InterfaceInput(string? Name, string? Mac, bool? Dhcp, string?[]? Addresses,
-    string? Gateway, string?[]? Dns, bool? Up);
 internal sealed record InventoryPayload(string? Model, string? Manufacturer, string? Serial, Guid? HardwareUuid,
     string? OperatingSystem, string? User, InterfaceInput[] Interfaces);
 internal sealed record AssetListRow(Guid Id, string Code, string State, Guid SectorId, string Sector,
-    string? Hostname, string? Address, DateTimeOffset? ObservedAt)
+    string? Hostname, string? Address, DateTimeOffset? ObservedAt, string Communication,
+    DateTimeOffset? LastSeenAt)
 {
     public bool? HostnameMismatch => Hostname is null ? null : !string.Equals(Hostname, Code, StringComparison.OrdinalIgnoreCase);
 }
@@ -42,6 +39,9 @@ internal static partial class AssetInputRules
         && input.Interfaces is { Length: <= 32 } && input.Interfaces.All(item =>
             item is not null && ValidText(item.Name, 100) && (item.Mac is null || Mac().IsMatch(item.Mac))
             && item.Addresses is { Length: <= 32 } && item.Addresses.All(value => TryAddress(value, out _))
+            && (item.PrefixLengths is null || (item.PrefixLengths.Length == item.Addresses.Length &&
+                item.PrefixLengths.Select((length, index) => length is null ||
+                    (length >= 0 && length <= (item.Addresses[index]!.Contains(':') ? 128 : 32))).All(valid => valid)))
             && (item.Gateway is null || TryAddress(item.Gateway, out _))
             && item.Dns is { Length: <= 16 } && item.Dns.All(value => TryAddress(value, out _)));
 

@@ -4,7 +4,7 @@ import { Field, SubmitForm, value } from '../identity/Forms'
 import { formatDate, identityRequest } from '../identity/client'
 import { AssetDrawer } from './AssetDrawer'
 import { SectorEditor } from './SectorEditor'
-import { sectorLabel, states, type AssetList, type Sector } from './models'
+import { communicationLabels, sectorLabel, states, type AssetList, type Sector } from './models'
 
 export function AssetDashboard({ canWrite }: { canWrite: boolean }) {
   const [sector, setSector] = useState(() => new URLSearchParams(window.location.search).get('sector') ?? '')
@@ -95,13 +95,15 @@ export function AssetDashboard({ canWrite }: { canWrite: boolean }) {
           <p className="text-muted">Nenhum patrimônio corresponde à consulta.</p> : <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-muted"><tr><th scope="col">Patrimônio</th><th scope="col">Hostname</th>
-                <th scope="col">Setor</th><th scope="col">IP principal</th><th scope="col">Estado</th><th scope="col">Observação</th></tr></thead>
+                <th scope="col">Setor</th><th scope="col">IP principal</th><th scope="col">Estado</th><th scope="col">Comunicação</th><th scope="col">Observação</th></tr></thead>
               <tbody>{result.items.map(item => <tr key={item.id} className="border-t border-line">
                 <td><button className="link-button font-mono" onClick={() => setSelected(item.id)}>{item.code}</button></td>
                 <td className={item.hostnameMismatch ? 'font-mono text-warning' : 'font-mono'}>
                   {item.hostname ?? '—'}{item.hostnameMismatch && <span className="ml-2 font-sans text-xs">Divergente</span>}</td>
                 <td>{item.sector}</td><td className="font-mono">{item.address ?? '—'}</td>
-                <td>{states[item.state]}</td><td>{item.observedAt ? formatDate(item.observedAt) : 'Sem observação'}</td>
+                <td>{states[item.state]}</td><td>{communicationLabels[item.communication]}
+                  {item.lastSeenAt && <p className="text-xs text-muted">{formatDate(item.lastSeenAt)}</p>}</td>
+                <td>{item.observedAt ? formatDate(item.observedAt) : 'Sem observação'}</td>
               </tr>)}</tbody>
             </table>
           </div>}

@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Sentinela.Server.Agents;
 using static Sentinela.Server.Assets.AssetInputRules;
 
 namespace Sentinela.Server.Assets;
@@ -42,7 +43,7 @@ internal static class AssetQueries
     }
 
     private static async Task<IResult> ListAssetsAsync(Guid? sectorId, string? query, string? sort, int? page,
-        AssetData db, CancellationToken cancellation)
+        AssetData db, PulseStatus pulse, CancellationToken cancellation)
     {
         if ((page ?? 1) is < 1 or > 10_000 || query?.Length > 120 || sort is not (null or "code" or "ip" or "hostname"))
         {
@@ -94,20 +95,28 @@ internal static class AssetQueries
             row.asset.Id, row.asset.Code, row.asset.State, SectorId = row.sector.Id, Sector = row.sector.Name,
             Floor = row.sector.Floor, Hostname = row.asset.Current != null ? row.asset.Current.Hostname : null,
             Address = row.asset.Current != null ? row.asset.Current.PrimaryAddress : null,
-            ObservedAt = row.asset.Current != null ? row.asset.Current.ObservedAt : (DateTimeOffset?)null
+            ObservedAt = row.asset.Current != null ? row.asset.Current.ObservedAt : (DateTimeOffset?)null,
+            InstallationId = db.Installations.Where(item => item.AssetId == row.asset.Id && item.RevokedAt == null)
+                .Select(item => (Guid?)item.Id).FirstOrDefault(),
+            LastSeenAt = (from item in db.Installations
+                          join heartbeat in db.Pulses on item.Id equals heartbeat.InstallationId
+                          where item.AssetId == row.asset.Id && item.RevokedAt == null
+                          select (DateTimeOffset?)heartbeat.LastSeenAt).FirstOrDefault()
         }).ToListAsync(cancellation);
+        var coverage = await pulse.HasCoverageAsync(db, cancellation);
         await read.CommitAsync(cancellation);
 
         return Results.Ok(new
         {
             items = rows.Take(pageSize).Select(row => new AssetListRow(row.Id, row.Code, row.State, row.SectorId,
-                row.Floor.Length == 0 ? row.Sector : $"{row.Sector} · {row.Floor}", row.Hostname, row.Address?.ToString(), row.ObservedAt)),
+                row.Floor.Length == 0 ? row.Sector : $"{row.Sector} · {row.Floor}", row.Hostname, row.Address?.ToString(), row.ObservedAt,
+                pulse.Describe(row.InstallationId, row.LastSeenAt, coverage), row.LastSeenAt)),
             total = totals?.total ?? 0, active = totals?.active ?? 0, observed = totals?.observed ?? 0,
             hasNext = rows.Count > pageSize
         });
     }
 
-    private static async Task<IResult> GetAssetAsync(Guid id, AssetData db, CancellationToken cancellation)
+    private static async Task<IResult> GetAssetAsync(Guid id, AssetData db, PulseStatus pulse, CancellationToken cancellation)
     {
         await using var read = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellation);
         var asset = await db.Assets.AsNoTracking().Include(item => item.Current).SingleOrDefaultAsync(item => item.Id == id, cancellation);
@@ -118,12 +127,15 @@ internal static class AssetQueries
                             select item).SingleAsync(cancellation);
         var successor = asset.SuccessorId is { } successorId
             ? await db.Assets.Where(item => item.Id == successorId).Select(item => item.Code).SingleAsync(cancellation) : null;
+        var active = await pulse.ForAssetAsync(db, id, cancellation);
+        var coverage = await pulse.HasCoverageAsync(db, cancellation);
         await read.CommitAsync(cancellation);
         return Results.Ok(new
         {
             asset = AssetView(asset), sector = SectorView(sector), successor, expectedHostname = asset.Code,
             hostnameMismatch = asset.Current is not null && asset.Current.Hostname != asset.Code,
-            communication = "unmonitored",
+            communication = pulse.Describe(active?.Id, active?.LastSeenAt, coverage),
+            agent = active,
             nextStates = new[] { "active", "maintenance", "awaiting-format", "awaiting-reactivation", "stock", "replaced", "discarded" }
                 .Where(next => CanTransition(asset.State, next)),
             inventory = asset.Current is null ? null : ObservationView(asset.Current)
@@ -160,7 +172,8 @@ internal static class AssetQueries
     {
         observation.Id, observation.Hostname, observation.ObservedAt, observation.ReceivedAt,
         primaryAddress = observation.PrimaryAddress?.ToString(),
-        source = "manual",
+        source = observation.InstallationId is null ? "manual" : "agent",
+        observation.InstallationId,
         data = JsonSerializer.Deserialize<InventoryPayload>(observation.Payload)
     };
 }

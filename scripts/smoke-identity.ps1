@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$Pickup,
     [Parameter(Mandatory)][string]$Psql,
     [Parameter(Mandatory)][string[]]$AdminArguments,
-    [switch]$IncludeAssets
+    [switch]$IncludeAssets,
+    [switch]$IncludeAgent
 )
 
 $ErrorActionPreference = 'Stop'
@@ -192,6 +193,9 @@ Invoke-IdentityRequest '/me' 401 'GET' $member
 $updated = Invoke-IdentityRequest '/auth/sign-in' 200 'POST' $member $resetCredentials
 if ($IncludeAssets) {
     & (Join-Path $PSScriptRoot 'smoke-assets.ps1') -Admin $admin -Member $member
+}
+if ($IncludeAgent) {
+    & (Join-Path $PSScriptRoot 'smoke-agent.ps1') -Admin $admin -Member $member -Origin $Origin -Dotnet $Dotnet -Fixture (Split-Path $Pickup)
 }
 $deactivate = @{ name = $updated.name; role = $updated.role; active = $false; expectedUpdatedAt = $updated.updatedAt }
 $disabled = Invoke-IdentityRequest "/admin/users/$($memberAccount.id)" 200 'PATCH' $admin $deactivate

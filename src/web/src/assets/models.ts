@@ -17,6 +17,14 @@ export const states: Record<string, string> = {
   discarded: 'Descartado',
 }
 
+export type Communication = 'unmonitored' | 'online' | 'offline' | 'unknown'
+export const communicationLabels: Record<Communication, string> = {
+  unmonitored: 'Ainda sem monitoramento',
+  online: 'Online',
+  offline: 'Sem comunicação',
+  unknown: 'Cobertura indisponível',
+}
+
 export interface AssetRow {
   id: string
   code: string
@@ -27,6 +35,8 @@ export interface AssetRow {
   hostnameMismatch: boolean | null
   address: string | null
   observedAt: string | null
+  communication: Communication
+  lastSeenAt: string | null
 }
 
 export interface AssetList {
@@ -45,6 +55,7 @@ export interface InterfaceObservation {
   gateway: string | null
   dns: string[]
   up: boolean | null
+  prefixLengths: (number | null)[] | null
 }
 
 export interface ObservationRow {
@@ -56,7 +67,7 @@ export interface ObservationRow {
 
 export interface Observation extends ObservationRow {
   primaryAddress: string | null
-  source: 'manual'
+  source: 'manual' | 'agent'
   data: {
     model: string | null
     manufacturer: string | null
@@ -74,7 +85,8 @@ export interface AssetDetail {
   successor: string | null
   expectedHostname: string
   hostnameMismatch: boolean
-  communication: 'unmonitored'
+  communication: Communication
+  agent: { id: string; version: string; lastSeenAt: string | null } | null
   inventory: Observation | null
   nextStates: string[]
 }

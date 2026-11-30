@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { Field, SubmitForm, value } from '../identity/Forms'
 import { formatDate, identityRequest } from '../identity/client'
-import { sectorLabel, states, type AssetDetail, type AssetEvent, type AssetList, type Observation, type Page, type Sector } from './models'
+import { communicationLabels, sectorLabel, states, type AssetDetail, type AssetEvent, type AssetList, type Observation, type Page, type Sector } from './models'
 
 export function AssetDrawer({ id, sectors, canWrite, onClose, onChanged }: {
   id: string
@@ -62,7 +62,9 @@ export function AssetDrawer({ id, sectors, canWrite, onClose, onChanged }: {
               <Detail label="Setor" text={sectorLabel(item.sector)} />
               <Detail label="Ciclo de vida" text={states[item.asset.state]} />
               <Detail label="Hostname esperado" text={item.expectedHostname} />
-              <Detail label="Comunicação" text="Ainda sem monitoramento" />
+              <Detail label="Comunicação" text={communicationLabels[item.communication]} />
+              {item.agent && <Detail label="Versão do agente" text={item.agent.version} />}
+              {item.agent?.lastSeenAt && <Detail label="Último contato" text={formatDate(item.agent.lastSeenAt)} />}
               {item.successor && <Detail label="Sucessor" text={item.successor} />}
             </dl>
           </section>
@@ -70,6 +72,7 @@ export function AssetDrawer({ id, sectors, canWrite, onClose, onChanged }: {
           <ObservationDetails observation={item.inventory} />
           {canWrite && item.nextStates.length > 0 &&
             <AssetActions item={item} sectors={sectors} onSaved={refresh} />}
+          {canWrite && item.nextStates.length > 0 && <AgentActions detail={item} onSaved={refresh} />}
           <section className="identity-panel">
             <h3 className="mb-3 font-semibold">Histórico</h3>
             {historyError ? <p className="message-error" role="alert">{historyError}</p> : !history ? <p role="status">Carregando histórico…</p> :
@@ -107,7 +110,7 @@ function ObservationDetails({ observation, historical, onClose }: {
       {onClose && <button className="link-button" onClick={onClose}>Fechar observação</button>}
     </div>
     {!observation ? <p className="text-sm text-muted">Nenhuma observação de inventário foi registrada.</p> : <>
-      <p className="mb-3 text-sm text-muted">Observação manual · {formatDate(observation.observedAt)}</p>
+      <p className="mb-3 text-sm text-muted">{observation.source === 'agent' ? 'Coletada pelo agente' : 'Observação manual'} · {formatDate(observation.observedAt)}</p>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <Detail label="Hostname observado" text={observation.hostname} /><Detail label="IP principal" text={observation.primaryAddress} />
         <Detail label="Fabricante" text={observation.data.manufacturer} /><Detail label="Modelo" text={observation.data.model} />
@@ -118,7 +121,8 @@ function ObservationDetails({ observation, historical, onClose }: {
         {observation.data.interfaces.map((item, index) => <li key={index} className="rounded-lg border border-line p-3 text-sm">
           <p className="font-semibold">{item.name} <span className="font-normal text-muted">· {item.dhcp === null ? 'Configuração desconhecida' : item.dhcp ? 'DHCP' : 'Manual'}{item.up === null ? '' : item.up ? ' · Ativa' : ' · Inativa'}</span></p>
           <dl className="mt-2 grid grid-cols-2 gap-2 font-mono">
-            <Detail label="MAC" text={item.mac} /><Detail label="Endereços" text={item.addresses.join(', ')} />
+            <Detail label="MAC" text={item.mac} /><Detail label="Endereços" text={item.addresses.map((address, index) =>
+              item.prefixLengths?.[index] == null ? address : `${address}/${item.prefixLengths[index]}`).join(', ')} />
             <Detail label="Gateway" text={item.gateway} /><Detail label="DNS" text={item.dns.join(', ')} />
           </dl>
         </li>)}
@@ -234,6 +238,16 @@ function ObservationForm({ assetId, inputId, onSaved }: {
 
 function eventLabel(event: AssetEvent) {
   if (event.action === 'inventory.observed') return 'Observação de inventário registrada'
+  if (event.action.startsWith('agent.')) {
+    const descriptions: Record<string, string> = {
+      'agent.enrollment-issued': 'Autorização de cadastro emitida',
+      'agent.enrolled': 'Instalação do agente cadastrada',
+      'agent.reactivated': 'Instalação do agente reativada',
+      'agent.revoked': 'Instalação do agente revogada',
+      'agent.pulse-resumed': 'Contato com o agente observado',
+    }
+    return descriptions[event.action] ?? 'Evento do agente'
+  }
   if (event.action === 'asset.state') {
     const [next, successor] = event.after.split(' · ')
     return `${states[event.before ?? '']} → ${states[next]}${successor ? ` · ${successor}` : ''}`
@@ -243,4 +257,38 @@ function eventLabel(event: AssetEvent) {
   const previous = JSON.parse(event.before) as { Name: string; Floor: string }
   const label = (item: typeof previous) => item.Floor ? `${item.Name} · ${item.Floor}` : item.Name
   return `Transferência: ${label(previous)} → ${label(next)}`
+}
+
+function AgentActions({ detail, onSaved }: { detail: AssetDetail; onSaved: () => void }) {
+  const [grant, setGrant] = useState<{ ticket: string; expiresAt: string }>()
+  const path = `/assets/${detail.asset.id}/agent`
+  return <details className="identity-panel">
+    <summary className="cursor-pointer font-semibold">Cadastro do agente</summary>
+    <div className="mt-4 grid gap-4">
+      <SubmitForm submit="Emitir autorização de cadastro" action={async data => {
+        setGrant(await identityRequest(`${path}/enrollments`, 'POST', {
+          confirmCode: value(data, 'confirmCode'), replaceExisting: data.has('replaceExisting'),
+          allowHardwareMismatch: data.has('allowHardwareMismatch'),
+        }))
+        onSaved()
+      }}>
+        <Field label="Patrimônio conferido na etiqueta" name="confirmCode" pattern="PC[0-9]{6}" maxLength={8} required />
+        <label className="flex gap-2 text-sm"><input name="replaceExisting" type="checkbox" /> Reativar um patrimônio já cadastrado</label>
+        <label className="flex gap-2 text-sm"><input name="allowHardwareMismatch" type="checkbox" /> Autorizar divergência de hardware após revisão de TI</label>
+      </SubmitForm>
+      {grant && <div className="rounded-lg border border-line p-3" role="status">
+        <p className="mb-2 text-sm">Código de uso único · Válido até {formatDate(grant.expiresAt)}</p>
+        <code className="break-all select-all text-sm">{grant.ticket}</code>
+        <button type="button" className="link-button mt-2 block" onClick={() => setGrant(undefined)}>Ocultar código</button>
+      </div>}
+      {detail.agent && <SubmitForm submit="Revogar instalação" action={async () => {
+        await identityRequest(`${path}/revocation`, 'POST')
+        setGrant(undefined)
+        onSaved()
+        return 'Instalação revogada.'
+      }}>
+        <label className="flex gap-2 text-sm"><input type="checkbox" required /> Confirmo a revogação desta instalação</label>
+      </SubmitForm>}
+    </div>
+  </details>
 }

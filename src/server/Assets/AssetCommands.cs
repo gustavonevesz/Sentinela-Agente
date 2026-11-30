@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Sentinela.Contracts;
+using Sentinela.Server.Agents;
 using static Sentinela.Server.Assets.AssetInputRules;
 
 namespace Sentinela.Server.Assets;
@@ -137,6 +139,8 @@ internal static class AssetCommands
             asset.State = input.State;
             asset.SuccessorId = input.SuccessorId;
             asset.Version = Guid.CreateVersion7();
+            if (asset.State is "replaced" or "discarded")
+                await AgentModule.RevokeAssetAsync(db, id, now, cancellation);
             writer.Record(context, id, actor, now, "asset.state", previous,
                 successorCode is null ? asset.State : $"{asset.State} · {successorCode}");
             return Results.Ok(AssetQueries.AssetView(asset));
@@ -144,44 +148,48 @@ internal static class AssetCommands
     }
 
     public static Task<IResult> ObserveAsync(Guid id, InventoryInput input, HttpContext context, AssetData db, AssetWriter writer) =>
-        writer.RunAsync(context, async (actor, now) =>
+        writer.RunAsync(context, (actor, now) => RecordObservationAsync(id, input, context, db, writer, actor, now));
+
+    public static async Task<IResult> RecordObservationAsync(Guid id, InventoryInput input, HttpContext context,
+        AssetData db, AssetWriter writer, Guid actor, DateTimeOffset now, Guid? installationId = null)
+    {
+        if (!ValidObservation(input, now)) return Invalid("Confira hostname, data, interfaces e endereços observados.");
+        var cancellation = context.RequestAborted;
+        var asset = await db.Assets.Include(item => item.Current).SingleOrDefaultAsync(item => item.Id == id, cancellation);
+        if (asset is null) return Results.NotFound();
+
+        var interfaces = input.Interfaces!.Select(item => Normalize(item!)).ToArray();
+        var payload = JsonSerializer.Serialize(new InventoryPayload(input.Model?.Trim(), input.Manufacturer?.Trim(),
+            input.Serial?.Trim(), input.HardwareUuid, input.OperatingSystem?.Trim(), input.User?.Trim(), interfaces));
+        var addresses = interfaces.SelectMany(item => item.Addresses!).Select(value => IPAddress.Parse(value!)).Distinct().ToArray();
+        var observed = input.ObservedAt.ToUniversalTime();
+        observed = observed.AddTicks(-(observed.Ticks % 10));
+        var hostname = input.Hostname!.Trim().ToUpperInvariant();
+        var previous = await db.Observations.FindAsync([input.Id], cancellation);
+        if (previous is not null)
         {
-            if (!ValidObservation(input, now)) return Invalid("Confira hostname, data, interfaces e endereços observados.");
-            var cancellation = context.RequestAborted;
-            var asset = await db.Assets.Include(item => item.Current).SingleOrDefaultAsync(item => item.Id == id, cancellation);
-            if (asset is null) return Results.NotFound();
+            var same = previous.AssetId == id && previous.InstallationId == installationId
+                && previous.ObservedAt == observed && previous.Hostname == hostname
+                && JsonElement.DeepEquals(JsonSerializer.SerializeToElement(JsonSerializer.Deserialize<InventoryPayload>(previous.Payload)),
+                    JsonSerializer.Deserialize<JsonElement>(payload));
+            return same ? Results.Ok(new { previous.Id }) : Conflict("Identificador de observação já usado com outros dados.");
+        }
+        if (asset.State is "replaced" or "discarded") return Conflict("O patrimônio está encerrado.");
 
-            var interfaces = input.Interfaces!.Select(item => Normalize(item!)).ToArray();
-            var payload = JsonSerializer.Serialize(new InventoryPayload(input.Model?.Trim(), input.Manufacturer?.Trim(),
-                input.Serial?.Trim(), input.HardwareUuid, input.OperatingSystem?.Trim(), input.User?.Trim(), interfaces));
-            var addresses = interfaces.SelectMany(item => item.Addresses!).Select(value => IPAddress.Parse(value!)).Distinct().ToArray();
-            var observed = input.ObservedAt.ToUniversalTime();
-            observed = observed.AddTicks(-(observed.Ticks % 10));
-            var hostname = input.Hostname!.Trim().ToUpperInvariant();
-            var previous = await db.Observations.FindAsync([input.Id], cancellation);
-            if (previous is not null)
-            {
-                var same = previous.AssetId == id && previous.ObservedAt == observed && previous.Hostname == hostname
-                    && JsonElement.DeepEquals(JsonSerializer.Deserialize<JsonElement>(previous.Payload),
-                        JsonSerializer.Deserialize<JsonElement>(payload));
-                return same ? Results.Ok(new { previous.Id }) : Conflict("Identificador de observação já usado com outros dados.");
-            }
-            if (asset.State is "replaced" or "discarded") return Conflict("O patrimônio está encerrado.");
-
-            var observation = new Observation
-            {
-                Id = input.Id, AssetId = id, Hostname = hostname, PrimaryAddress = addresses.FirstOrDefault(),
-                ObservedAt = observed, ReceivedAt = now, Payload = payload, ActorId = actor
-            };
-            db.Observations.Add(observation);
-            db.Addresses.AddRange(addresses.Select(address => new ObservedAddress { ObservationId = input.Id, Address = address.ToString() }));
-            if (asset.Current is null || observed > asset.Current.ObservedAt)
-            {
-                asset.Current = observation;
-            }
-            writer.Record(context, id, actor, now, "inventory.observed", null, observation.Id.ToString());
-            return Results.Created($"/api/v1/assets/{id}/observations/{input.Id}", new { input.Id });
-        });
+        var observation = new Observation
+        {
+            Id = input.Id, AssetId = id, Hostname = hostname, PrimaryAddress = addresses.FirstOrDefault(),
+            ObservedAt = observed, ReceivedAt = now, Payload = payload, ActorId = actor, InstallationId = installationId
+        };
+        db.Observations.Add(observation);
+        db.Addresses.AddRange(addresses.Select(address => new ObservedAddress { ObservationId = input.Id, Address = address.ToString() }));
+        if (asset.Current is null || observed > asset.Current.ObservedAt)
+        {
+            asset.Current = observation;
+        }
+        writer.Record(context, id, actor, now, "inventory.observed", null, observation.Id.ToString());
+        return Results.Created($"/api/v1/assets/{id}/observations/{input.Id}", new { input.Id });
+    }
 
     private static InterfaceInput Normalize(InterfaceInput item) => item with
     {

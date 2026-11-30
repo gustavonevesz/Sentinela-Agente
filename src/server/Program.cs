@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Sentinela.Server.Agents;
 using Sentinela.Server.Assets;
 using Sentinela.Server.Foundation;
 using Sentinela.Server.Identity;
@@ -18,6 +19,9 @@ builder.Services.AddDbContext<FoundationDbContext>(options =>
     options.UseNpgsql(connectionString, postgres => postgres.SetPostgresVersion(17, 0)));
 builder.AddIdentityModule(bootstrap ? builder.Configuration.GetConnectionString("Migration") : connectionString);
 builder.AddAssetModule(connectionString);
+builder.Services.AddSingleton<PulseStatus>();
+builder.Services.AddRateLimiter(options =>
+    options.AddPolicy("agent-enrollment", context => IdentityModule.PerClient(context, 30)));
 
 if (migrate)
 {
@@ -45,9 +49,11 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseReadiness>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<IdentityReadiness>("identity", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
-    .AddCheck<AssetReadiness>("assets", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+    .AddCheck<AssetReadiness>("assets", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
+    .AddCheck<AgentReadiness>("agents", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<PulseStatus>();
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Correlation-ID"] = context.TraceIdentifier;
@@ -72,6 +78,7 @@ app.MapHealthChecks("/health/ready", CreateHealthOptions(check => check.Tags.Con
 app.MapGet("/api/v1/system", () => new { name = "Sentinela", apiVersion = "v1" });
 app.MapIdentityModule();
 app.MapAssetModule();
+app.MapAgentModule();
 app.Run();
 
 static HealthCheckOptions CreateHealthOptions(

@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Sentinela.Server.Agents;
 
 namespace Sentinela.Server.Assets;
 
@@ -12,9 +13,13 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
     public DbSet<AssetAudit> Audit => Set<AssetAudit>();
     public DbSet<Observation> Observations => Set<Observation>();
     public DbSet<ObservedAddress> Addresses => Set<ObservedAddress>();
+    public DbSet<EnrollmentGrant> Enrollments => Set<EnrollmentGrant>();
+    public DbSet<AgentInstallation> Installations => Set<AgentInstallation>();
+    public DbSet<PulseState> Pulses => Set<PulseState>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        AgentData.Map(model);
         model.Entity<Sector>(entity =>
         {
             entity.ToTable("sectors", "assets");
@@ -61,6 +66,7 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
             entity.HasIndex(item => new { item.AssetId, item.ObservedAt });
             entity.HasAlternateKey(item => new { item.AssetId, item.Id });
             entity.HasOne<Asset>().WithMany().HasForeignKey(item => item.AssetId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AgentInstallation>().WithMany().HasForeignKey(item => item.InstallationId).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<Asset>()
             .HasOne(asset => asset.Current).WithMany()
@@ -143,6 +149,7 @@ internal sealed class Observation
     public DateTimeOffset ObservedAt { get; init; }
     public DateTimeOffset ReceivedAt { get; init; }
     public Guid ActorId { get; init; }
+    public Guid? InstallationId { get; init; }
 }
 
 internal sealed class ObservedAddress

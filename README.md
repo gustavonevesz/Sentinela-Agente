@@ -2,11 +2,13 @@
 
 Plataforma interna de TI para inventário, gestão patrimonial, endereçamento IP, disponibilidade e operações administrativas controladas em computadores Windows.
 
-A Fase 01 inclui a API de fundação, uma tela de estado e a migration inicial para PostgreSQL.
+A Fase 02 acrescenta login, recuperação de acesso, perfil, sessões revogáveis e administração de usuários à fundação.
 
 - [Preparar, executar e testar o ambiente de desenvolvimento](docs/operations/development.md)
 - [ADR da Fase 01](docs/adr/0001-core-foundation.md)
+- [ADR da Fase 02](docs/adr/0002-identity.md)
 - [OpenAPI da fundação](docs/api/foundation.openapi.yaml)
+- [Contrato da API de identidade](docs/api/identity.md)
 
 - [Fundação técnica, ambiente, arquitetura e pendências](docs/foundation.md)
 - [Requisitos, regras e rastreabilidade](docs/requirements/baseline.md)

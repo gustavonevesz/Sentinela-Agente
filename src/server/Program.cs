@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Sentinela.Server.Foundation;
+using Sentinela.Server.Identity;
 
 var migrate = args.SequenceEqual(["--migrate"]);
-var builder = WebApplication.CreateBuilder(migrate ? [] : args);
+var bootstrap = args.SequenceEqual(["--bootstrap-identity"]);
+AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultScheme", true);
+var builder = WebApplication.CreateBuilder(migrate || bootstrap ? [] : args);
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 
@@ -12,6 +15,7 @@ var connectionString = builder.Configuration.GetConnectionString(connectionName)
 
 builder.Services.AddDbContext<FoundationDbContext>(options =>
     options.UseNpgsql(connectionString, postgres => postgres.SetPostgresVersion(17, 0)));
+builder.AddIdentityModule(bootstrap ? builder.Configuration.GetConnectionString("Migration") : connectionString);
 
 if (migrate)
 {
@@ -23,12 +27,21 @@ if (migrate)
     await using var host = builder.Build();
     await using var scope = host.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<FoundationDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
+    return;
+}
+
+if (bootstrap)
+{
+    await using var host = builder.Build();
+    await IdentityModule.BootstrapAsync(host.Services, Console.In, CancellationToken.None);
     return;
 }
 
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseReadiness>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+    .AddCheck<DatabaseReadiness>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
+    .AddCheck<IdentityReadiness>("identity", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 app.Use(async (context, next) =>
@@ -45,10 +58,15 @@ app.Use(async (context, next) =>
 app.UseExceptionHandler();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health/live", CreateHealthOptions(_ => false));
 app.MapHealthChecks("/health/ready", CreateHealthOptions(check => check.Tags.Contains("ready")));
 app.MapGet("/api/v1/system", () => new { name = "Sentinela", apiVersion = "v1" });
+app.MapIdentityModule();
 app.Run();
 
 static HealthCheckOptions CreateHealthOptions(

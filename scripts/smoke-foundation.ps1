@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$PostgresBin,
     [string]$Dotnet = 'dotnet',
     [int]$DatabasePort = 55432,
-    [int]$ApiPort = 5075
+    [int]$ApiPort = 5075,
+    [switch]$IncludeIdentity
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +54,7 @@ $migrator = New-Secret
 $runtime = New-Secret
 $pgStarted = $false
 $apiProcess = $null
-$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_URLS', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration')
+$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_URLS', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration', 'Identity__PickupDirectory')
 $saved = @{}
 foreach ($name in $variables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
@@ -80,6 +81,7 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     $env:ASPNETCORE_ENVIRONMENT = 'Testing'
     $env:ASPNETCORE_URLS = "http://127.0.0.1:$ApiPort"
     $env:ASPNETCORE_WEBROOT = $webRoot
+    $env:Identity__PickupDirectory = Join-Path $run 'pickup'
     $env:ConnectionStrings__Runtime = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_runtime;Password=$runtime;Timeout=2;Command Timeout=2"
     $env:ConnectionStrings__Migration = $null
     $env:PGPASSWORD = $null
@@ -114,18 +116,30 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     $env:PGPASSWORD = $admin
     $migrationCount = 'SELECT count(*) FROM "public"."__EFMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
     if ($LASTEXITCODE -or $migrationCount -ne '1') { throw 'Esperada uma migration após duas execuções' }
+    $identityMigrationCount = 'SELECT count(*) FROM "public"."__IdentityMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
+    if ($LASTEXITCODE -or $identityMigrationCount -ne '1') { throw 'Esperada uma migration de identidade após duas execuções' }
     Write-Host 'PASS migration repetida'
     @'
 GRANT USAGE ON SCHEMA foundation TO sentinela_runtime;
 GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
 '@ | & $psql @psqlArgs -d sentinela_test
     if ($LASTEXITCODE) { throw 'Falha ao liberar a leitura da revisão' }
+    Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/identity-grants.sql')
 
     $privileges = & $psql @psqlArgs -d sentinela_test -Atc "SELECT has_schema_privilege('sentinela_runtime', 'foundation', 'CREATE'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'INSERT'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'SELECT')"
     if ($LASTEXITCODE -or $privileges -ne 'f|f|t') { throw 'Privilégios inesperados do runtime' }
     Write-Host 'PASS privilégio mínimo'
     Assert-Http '/health/ready' 200 @{ status = 'healthy' }
     Assert-Http '/api/v1/system' 200 ([ordered]@{ name = 'Sentinela'; apiVersion = 'v1' })
+
+    if ($IncludeIdentity) {
+        $env:ConnectionStrings__Migration = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_migration;Password=$migrator"
+        try {
+            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs
+        } finally {
+            $env:ConnectionStrings__Migration = $null
+        }
+    }
 
     Invoke-Native $pgCtl stop -D $data -m fast -w
     $pgStarted = $false

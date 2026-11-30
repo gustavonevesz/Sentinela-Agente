@@ -40,6 +40,16 @@ GRANT USAGE ON SCHEMA foundation TO sentinela_runtime;
 GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
 ```
 
+Na mesma sessão, aplique [identity-grants.sql](../../infrastructure/postgres/identity-grants.sql) após a migration. Em bancos criados na Fase 01, execute novamente `--migrate` e aplique os novos grants. A prontidão requer acesso de leitura aos dois schemas da aplicação.
+
+## Primeira conta e verificação de contatos
+
+No ambiente de desenvolvimento, mantenha a conexão de migration disponível apenas para o bootstrap. Configure valores sintéticos nas variáveis `Identity__Bootstrap__Login`, `Identity__Bootstrap__Name` e `Identity__Bootstrap__Email`. Execute `dotnet run --project src/server --no-build -- --bootstrap-identity` e forneça uma senha inédita de 14 a 128 caracteres na entrada padrão por meio da ferramenta local de segredos. O comando recusa um diretório que já contém contas. Remova a conexão de migration antes de iniciar o servidor normalmente.
+
+Para testar recuperação e confirmação de contatos sem enviar mensagens externas, configure `Identity__PickupDirectory` com um diretório privado e ignorado no Git, por exemplo `.local\mail` em caminho absoluto. Em Development e Testing os códigos descartáveis são gravados como arquivos JSON nesse diretório. Faça login e verifique o e-mail em **Meu perfil → Segurança → Contatos e recuperação** antes de testar a recuperação.
+
+O canal SMTP usa `Identity__Smtp__Host`, `Identity__Smtp__Port` (587 por padrão), `Identity__Smtp__From` e, quando exigidos, `Identity__Smtp__Username` e `Identity__Smtp__Password`. Mantenha credenciais na fonte de segredos do ambiente. O servidor exige TLS em SMTP. O projeto ainda depende da escolha e da homologação dos provedores institucionais.
+
 ## Executar API e web
 
 Configure `ConnectionStrings__Runtime` no terminal da API com a conexão do usuário `sentinela_runtime`. Mantenha `ASPNETCORE_ENVIRONMENT=Development`.
@@ -59,3 +69,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/smoke-foun
 ```
 
 Use `-Dotnet` com o caminho completo do executável quando ele estiver fora do PATH. O teste pressupõe o build Debug e valida disponibilidade, migration repetida, privilégio mínimo, contrato HTTP e logs.
+
+Acrescente `-IncludeIdentity` para exercitar o bootstrap, login, CSRF, contas, papéis, sessões, verificação de e-mail/telefone, recuperação, desativação e trilha de auditoria com dados descartáveis.
+
+Para incluir o smoke em navegador, disponibilize Microsoft Edge e configure `SENTINELA_BROWSER_MODULE` com o caminho absoluto para o pacote `playwright-core` em uma pasta de ferramentas local. Mantenha `node` no PATH. O teste usa o Edge em modo headless e recebe credenciais sintéticas pela entrada padrão.

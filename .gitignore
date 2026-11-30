@@ -1,0 +1,10 @@
+.local/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/wwwroot/
+TestResults/
+.vs/
+.env
+.env.*

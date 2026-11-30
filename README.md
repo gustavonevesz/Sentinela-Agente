@@ -2,7 +2,11 @@
 
 Plataforma interna de TI para inventário, gestão patrimonial, endereçamento IP, disponibilidade e operações administrativas controladas em computadores Windows.
 
-A Fase 00 reúne o diagnóstico do ambiente e a proposta técnica para revisão. A implementação começa na Fase 01 após aprovação.
+A Fase 01 inclui a API de fundação, uma tela de estado e a migration inicial para PostgreSQL.
+
+- [Preparar, executar e testar o ambiente de desenvolvimento](docs/operations/development.md)
+- [ADR da Fase 01](docs/adr/0001-core-foundation.md)
+- [OpenAPI da fundação](docs/api/foundation.openapi.yaml)
 
 - [Fundação técnica, ambiente, arquitetura e pendências](docs/foundation.md)
 - [Requisitos, regras e rastreabilidade](docs/requirements/baseline.md)

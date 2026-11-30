@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: Sentinela Core Foundation
+  version: '1.0'
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+  /health/ready:
+    get:
+      operationId: getReadiness
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '503':
+          $ref: '#/components/responses/Unhealthy'
+  /api/v1/system:
+    get:
+      operationId: getSystem
+      responses:
+        '200':
+          description: Identificação pública do serviço
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, apiVersion]
+                additionalProperties: false
+                properties:
+                  name:
+                    type: string
+                    enum: [Sentinela]
+                  apiVersion:
+                    type: string
+                    enum: [v1]
+components:
+  responses:
+    Healthy:
+      description: Verificação aprovada
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            additionalProperties: false
+            properties:
+              status:
+                type: string
+                enum: [healthy]
+    Unhealthy:
+      description: Dependência indisponível ou schema inacessível
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            additionalProperties: false
+            properties:
+              status:
+                type: string
+                enum: [unhealthy]

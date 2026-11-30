@@ -2,6 +2,8 @@
 
 Rotas propostas para OpenAPI. Campos e estados abaixo orientam revisão de contrato. As operações são disponibilizadas na fase do domínio correspondente.
 
+O [OpenAPI da fundação](foundation.openapi.yaml) descreve as rotas implementadas na Fase 01.
+
 | Origem | Interface | Contrato mínimo |
 | --- | --- | --- |
 | Infra interna | `GET /health/live`, `GET /health/ready` | Liveness verifica o processo. Readiness verifica dependências essenciais, incluindo PostgreSQL. Responder 200 ou 503 com estado mínimo, sem detalhes sensíveis |

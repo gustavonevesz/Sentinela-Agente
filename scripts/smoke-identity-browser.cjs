@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { chromium } = require(process.env.SENTINELA_BROWSER_MODULE)
 
 async function run() {
-  const { origin, login, password, assets } = JSON.parse(readFileSync(0, 'utf8'))
+  const { origin, login, password, assets, ipam } = JSON.parse(readFileSync(0, 'utf8'))
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage()
@@ -21,6 +21,7 @@ async function run() {
     await page.getByRole('button', { name: 'Entrar' }).click()
     await page.getByRole('heading', { name: 'Patrimônios e inventário' }).waitFor()
     if (assets) await verifyAssetDashboard(page)
+    if (ipam) await verifyIpam(page)
     await page.getByRole('button', { name: 'Estado do sistema' }).click()
     await page.getByRole('heading', { name: 'Estado do sistema' }).waitFor()
     await page.getByRole('button', { name: 'Usuários e permissões' }).click()
@@ -56,6 +57,26 @@ async function verifyAssetDashboard(page) {
   await page.getByRole('button', { name: 'PC900001' }).waitFor()
   assert.ok(new URL(page.url()).searchParams.has('sector'))
   console.log('PASS assets browser registration, sector filter and detail drawer')
+}
+
+async function verifyIpam(page) {
+  await page.getByRole('button', { name: 'Mapa de IPs', exact: true }).click()
+  await page.getByRole('heading', { name: 'Mapa de IPs', exact: true }).waitFor()
+  await page.getByText('Cadastrar contexto de rede', { exact: true }).click()
+  await page.getByLabel('Nome do contexto', { exact: true }).fill('Rede visual IPAM')
+  await page.getByRole('button', { name: 'Criar contexto', exact: true }).click()
+  await page.getByText('Cadastrar faixa', { exact: true }).click()
+  await page.getByLabel('Sub-rede em CIDR', { exact: true }).fill('198.51.100.0/24')
+  await page.getByLabel('Primeiro IP', { exact: true }).fill('198.51.100.1')
+  await page.getByLabel('Último IP', { exact: true }).fill('198.51.100.3')
+  await page.getByLabel('Categoria', { exact: true }).fill('Computadores')
+  await page.getByRole('button', { name: 'Criar faixa', exact: true }).click()
+  await page.getByRole('button', { name: '198.51.100.2 · Desconhecido', exact: true }).click()
+  await page.getByText('Nenhuma evidência registrada.', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Conflitos', exact: true }).click()
+  await page.getByRole('heading', { name: 'Central de conflitos', exact: true }).waitFor()
+  await page.getByText('Nenhuma ocorrência para este filtro.', { exact: true }).waitFor()
+  console.log('PASS IPAM browser context, range, IP grid and conflict center')
 }
 
 run().catch(error => {

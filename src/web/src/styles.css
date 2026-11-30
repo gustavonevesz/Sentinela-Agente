@@ -25,6 +25,25 @@ body {
 }
 
 @layer components {
+  .ip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr));
+    gap: 0.4rem;
+  }
+  .ip-cell {
+    @apply min-h-9 rounded border border-white/15 px-2 py-2 text-center font-mono text-xs text-white;
+    overflow-wrap: anywhere;
+  }
+  .ip-key {
+    @apply size-3.5 rounded border border-white/20;
+  }
+  [data-ip-state="occupied"] { background: #1d4ed8; }
+  [data-ip-state="available"] { background: #166534; }
+  [data-ip-state="candidate"] { background: #805119; }
+  [data-ip-state="reserved"] { background: #6d28d9; }
+  [data-ip-state="conflict"] { background: #b91c1c; }
+  [data-ip-state="unknown"] { background: #475569; }
+  [data-ip-state="special"] { background: #28364c; }
   .identity-panel {
     @apply rounded-xl border border-line bg-panel p-6 sm:p-7;
   }

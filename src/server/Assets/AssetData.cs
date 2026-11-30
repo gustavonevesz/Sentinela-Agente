@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Sentinela.Server.Agents;
+using Sentinela.Server.Ipam;
 
 namespace Sentinela.Server.Assets;
 
@@ -16,10 +17,19 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
     public DbSet<EnrollmentGrant> Enrollments => Set<EnrollmentGrant>();
     public DbSet<AgentInstallation> Installations => Set<AgentInstallation>();
     public DbSet<PulseState> Pulses => Set<PulseState>();
+    public DbSet<NetworkContext> NetworkContexts => Set<NetworkContext>();
+    public DbSet<NetworkRange> NetworkRanges => Set<NetworkRange>();
+    public DbSet<InterfaceBinding> InterfaceBindings => Set<InterfaceBinding>();
+    public DbSet<AddressEvidence> AddressEvidence => Set<AddressEvidence>();
+    public DbSet<AddressReservation> AddressReservations => Set<AddressReservation>();
+    public DbSet<IpIncident> IpIncidents => Set<IpIncident>();
+    public DbSet<IpIncidentEvent> IpIncidentEvents => Set<IpIncidentEvent>();
+    public DbSet<IpDismissal> IpDismissals => Set<IpDismissal>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         AgentData.Map(model);
+        IpamSchema.Map(model);
         model.Entity<Sector>(entity =>
         {
             entity.ToTable("sectors", "assets");

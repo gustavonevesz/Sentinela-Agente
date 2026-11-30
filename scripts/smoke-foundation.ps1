@@ -5,7 +5,8 @@ param(
     [int]$ApiPort = 5075,
     [switch]$IncludeIdentity,
     [switch]$IncludeAssets,
-    [switch]$IncludeAgent
+    [switch]$IncludeAgent,
+    [switch]$IncludeIpam
 )
 
 $ErrorActionPreference = 'Stop'
@@ -125,7 +126,7 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     $identityMigrationCount = 'SELECT count(*) FROM "public"."__IdentityMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
     if ($LASTEXITCODE -or $identityMigrationCount -ne '1') { throw 'Esperada uma migration de identidade após duas execuções' }
     $assetMigrationCount = 'SELECT count(*) FROM "public"."__AssetMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
-    if ($LASTEXITCODE -or $assetMigrationCount -ne '2') { throw 'Esperadas duas migrations de patrimônios e agentes após duas execuções' }
+    if ($LASTEXITCODE -or $assetMigrationCount -ne '3') { throw 'Esperadas três migrations de patrimônios, agentes e IPAM após duas execuções' }
     Write-Host 'PASS migration repetida'
     @'
 GRANT USAGE ON SCHEMA foundation TO sentinela_runtime;
@@ -135,6 +136,7 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/identity-grants.sql')
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/asset-grants.sql')
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/agent-grants.sql')
+    Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/ipam-grants.sql')
 
     $privileges = & $psql @psqlArgs -d sentinela_test -Atc "SELECT has_schema_privilege('sentinela_runtime', 'foundation', 'CREATE'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'INSERT'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'SELECT')"
     if ($LASTEXITCODE -or $privileges -ne 'f|f|t') { throw 'Privilégios inesperados do runtime' }
@@ -142,10 +144,10 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
     Assert-Http '/health/ready' 200 @{ status = 'healthy' }
     Assert-Http '/api/v1/system' 200 ([ordered]@{ name = 'Sentinela'; apiVersion = 'v1' })
 
-    if ($IncludeIdentity -or $IncludeAssets -or $IncludeAgent) {
+    if ($IncludeIdentity -or $IncludeAssets -or $IncludeAgent -or $IncludeIpam) {
         $env:ConnectionStrings__Migration = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_migration;Password=$migrator"
         try {
-            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets -IncludeAgent:$IncludeAgent
+            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets -IncludeAgent:$IncludeAgent -IncludeIpam:$IncludeIpam
         } finally {
             $env:ConnectionStrings__Migration = $null
         }

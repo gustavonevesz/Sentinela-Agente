@@ -4,6 +4,7 @@ using Sentinela.Server.Agents;
 using Sentinela.Server.Assets;
 using Sentinela.Server.Foundation;
 using Sentinela.Server.Identity;
+using Sentinela.Server.Ipam;
 
 var migrate = args.SequenceEqual(["--migrate"]);
 var bootstrap = args.SequenceEqual(["--bootstrap-identity"]);
@@ -22,6 +23,8 @@ builder.AddAssetModule(connectionString);
 builder.Services.AddSingleton<PulseStatus>();
 builder.Services.AddRateLimiter(options =>
     options.AddPolicy("agent-enrollment", context => IdentityModule.PerClient(context, 30)));
+builder.Services.AddRateLimiter(options =>
+    options.AddPolicy("ipam-write", context => IdentityModule.PerClient(context, 60)));
 
 if (migrate)
 {
@@ -50,7 +53,8 @@ builder.Services.AddHealthChecks()
     .AddCheck<DatabaseReadiness>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<IdentityReadiness>("identity", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<AssetReadiness>("assets", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
-    .AddCheck<AgentReadiness>("agents", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+    .AddCheck<AgentReadiness>("agents", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
+    .AddCheck<IpamReadiness>("ipam", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<PulseStatus>();
@@ -79,6 +83,7 @@ app.MapGet("/api/v1/system", () => new { name = "Sentinela", apiVersion = "v1" }
 app.MapIdentityModule();
 app.MapAssetModule();
 app.MapAgentModule();
+app.MapIpam();
 app.Run();
 
 static HealthCheckOptions CreateHealthOptions(

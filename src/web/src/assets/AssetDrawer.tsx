@@ -238,6 +238,7 @@ function ObservationForm({ assetId, inputId, onSaved }: {
 
 function eventLabel(event: AssetEvent) {
   if (event.action === 'inventory.observed') return 'Observação de inventário registrada'
+  if (event.action === 'ipam.interface-bound') return 'Interface vinculada ao contexto de rede'
   if (event.action.startsWith('agent.')) {
     const descriptions: Record<string, string> = {
       'agent.enrollment-issued': 'Autorização de cadastro emitida',

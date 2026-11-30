@@ -1,16 +1,18 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, Boxes, LogOut, Shield, UserRound } from 'lucide-react'
+import { Activity, Boxes, LogOut, Network, Shield, TriangleAlert, UserRound } from 'lucide-react'
 import mark from '../../../design/sentinela-symbol.svg'
 import { SystemHealth } from './SystemHealth'
 import { AssetDashboard } from './assets/AssetDashboard'
+import { IpMap } from './ipam/IpMap'
+import { IpIncidents, IpNotifications } from './ipam/IpIncidents'
 import { AdminDirectory } from './identity/AdminDirectory'
 import { Login } from './identity/Login'
 import { AccountProfile } from './identity/AccountProfile'
 import { ApiError, identityRequest, type Profile } from './identity/client'
 import './styles.css'
 
-type View = 'assets' | 'system' | 'profile' | 'directory'
+type View = 'assets' | 'system' | 'profile' | 'directory' | 'ipam' | 'incidents'
 
 function Brand() {
   return <div className="flex items-center gap-3">
@@ -28,6 +30,9 @@ function App() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [signingOut, setSigningOut] = useState(false)
+  const [incident, setIncident] = useState<string>()
+  const [alertRevision, setAlertRevision] = useState(0)
+  const refreshAlerts = () => setAlertRevision(value => value + 1)
 
   const load = useCallback(async () => {
     try {
@@ -53,6 +58,7 @@ function App() {
     setNotice(message)
     setProfile(null)
     setView('assets')
+    setIncident(undefined)
   }
   async function signOut() {
     setSigningOut(true)
@@ -80,14 +86,17 @@ function App() {
   const account = profile.account
   const canAdmin = account.permissions.includes('identity.directory.manage')
   const canReadAssets = account.permissions.includes('assets.read')
+  const canManageAssets = account.permissions.includes('assets.manage')
   const selected = account.mustChangePassword ? 'profile' :
-    (view === 'directory' && !canAdmin) || (view === 'assets' && !canReadAssets) ? 'system' : view
+    (view === 'directory' && !canAdmin) || (['assets', 'ipam', 'incidents'].includes(view) && !canReadAssets) ? 'system' : view
 
   return <>
     <header className="border-b border-line bg-panel">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
         <Brand />
         <div className="flex flex-wrap items-center gap-3">
+          {canReadAssets && <IpNotifications revision={alertRevision} onChanged={refreshAlerts}
+            onOpen={id => { setIncident(id); setView('incidents') }} />}
           <button type="button" className="secondary-button" onClick={() => setView('profile')}>
             <UserRound size={16} aria-hidden="true" /> {account.name}
           </button>
@@ -101,6 +110,10 @@ function App() {
       {!account.mustChangePassword && <nav aria-label="Navegação principal" className="mb-7 flex flex-wrap gap-3">
         {canReadAssets && <button className="secondary-button" aria-current={selected === 'assets' ? 'page' : undefined}
           onClick={() => setView('assets')}><Boxes size={16} aria-hidden="true" /> Patrimônios</button>}
+        {canReadAssets && <button className="secondary-button" aria-current={selected === 'ipam' ? 'page' : undefined}
+          onClick={() => setView('ipam')}><Network size={16} aria-hidden="true" /> Mapa de IPs</button>}
+        {canReadAssets && <button className="secondary-button" aria-current={selected === 'incidents' ? 'page' : undefined}
+          onClick={() => { setView('incidents'); refreshAlerts() }}><TriangleAlert size={16} aria-hidden="true" /> Conflitos</button>}
         <button className="secondary-button" aria-current={selected === 'system' ? 'page' : undefined} onClick={() => setView('system')}>
           <Activity size={16} aria-hidden="true" /> Estado do sistema
         </button>
@@ -108,7 +121,10 @@ function App() {
           onClick={() => setView('directory')}><Shield size={16} aria-hidden="true" /> Usuários e permissões</button>}
       </nav>}
       {error && <p className="message-error mb-5" role="alert">{error}</p>}
-      {selected === 'assets' && <AssetDashboard canWrite={account.permissions.includes('assets.manage')} />}
+      {selected === 'assets' && <AssetDashboard canWrite={canManageAssets} />}
+      {selected === 'ipam' && <IpMap canWrite={canManageAssets} />}
+      {selected === 'incidents' && <IpIncidents canWrite={canManageAssets} selected={incident} onSelected={setIncident}
+        revision={alertRevision} onChanged={refreshAlerts} />}
       {selected === 'system' && <SystemHealth />}
       {selected === 'profile' && <AccountProfile profile={profile} refresh={load}
         signedOut={endSession} />}

@@ -4,6 +4,7 @@ import { Field, SubmitForm, value } from '../identity/Forms'
 import { formatDate, identityRequest } from '../identity/client'
 import { AssetDrawer } from './AssetDrawer'
 import { SectorEditor } from './SectorEditor'
+import { IpMap } from '../ipam/IpMap'
 import { communicationLabels, sectorLabel, states, type AssetList, type Sector } from './models'
 
 export function AssetDashboard({ canWrite }: { canWrite: boolean }) {
@@ -115,6 +116,7 @@ export function AssetDashboard({ canWrite }: { canWrite: boolean }) {
           Próxima <ChevronRight size={16} aria-hidden="true" /></button>
       </nav>}
     </section>
+    {sector && <IpMap key={sector} sectorId={sector} canWrite={canWrite} />}
     {canWrite && <div className="grid items-start gap-4 lg:grid-cols-2">
       <details className="identity-panel">
         <summary className="cursor-pointer font-semibold">Cadastrar patrimônio</summary>

@@ -2,7 +2,7 @@
 
 Plataforma interna de TI para inventário, gestão patrimonial, endereçamento IP, disponibilidade e operações administrativas controladas em computadores Windows.
 
-A Fase 04 acrescenta cadastro de instalações do agente Windows, inventário automático e monitoramento de comunicação pelo Pulse.
+A Fase 05 acrescenta IPAM por contexto de rede, mapas de endereços, reservas e central de conflitos.
 
 - [Preparar, executar e testar o ambiente de desenvolvimento](docs/operations/development.md)
 - [ADR da Fase 01](docs/adr/0001-core-foundation.md)
@@ -12,6 +12,8 @@ A Fase 04 acrescenta cadastro de instalações do agente Windows, inventário au
 - [Contrato de patrimônios e inventário](docs/api/assets.md)
 - [ADR da Fase 03](docs/adr/0003-assets-inventory.md)
 - [Agente Windows e Pulse](docs/agent/windows-agent.md)
+- [Contrato e regras do IPAM](docs/api/ipam.md)
+- [ADR da Fase 05](docs/adr/0005-ipam-alerts.md)
 
 - [Fundação técnica, ambiente, arquitetura e pendências](docs/foundation.md)
 - [Requisitos, regras e rastreabilidade](docs/requirements/baseline.md)

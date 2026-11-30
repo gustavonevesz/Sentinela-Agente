@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sentinela.Contracts;
 using Sentinela.Server.Agents;
+using Sentinela.Server.Ipam;
 using static Sentinela.Server.Assets.AssetInputRules;
 
 namespace Sentinela.Server.Assets;
@@ -186,6 +187,7 @@ internal static class AssetCommands
         if (asset.Current is null || observed > asset.Current.ObservedAt)
         {
             asset.Current = observation;
+            await IpamProjection.SyncObservationAsync(db, observation, now, cancellation);
         }
         writer.Record(context, id, actor, now, "inventory.observed", null, observation.Id.ToString());
         return Results.Created($"/api/v1/assets/{id}/observations/{input.Id}", new { input.Id });

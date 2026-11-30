@@ -17,6 +17,7 @@ O servidor grava o arquivo e a fila antes de transmitir. Cada destinatário rece
 
 - Em `Development` ou `Testing`, configure `Reports__PickupDirectory` com um caminho absoluto e privado para gravar arquivos `.eml` com os anexos e obter o estado **Simulado**.
 - Para SMTP, configure `Reports__Smtp__Host`, `Reports__Smtp__From`, `Reports__Smtp__Port` (padrão 587) e, quando exigidos, `Reports__Smtp__Username` e `Reports__Smtp__Password` na fonte de segredos. O transporte exige TLS.
+- Configure `Reports__DispatchEnabled=false` antes de iniciar uma cópia de recuperação. Essa instância mantém a leitura dos arquivos, com a geração agendada e o processamento da fila em pausa. [Procedimento de recuperação](pilot.md)
 - A geração de PDF procura Arial no Windows e DejaVu Sans no Linux. Em um ambiente com fontes em outro diretório, indique os arquivos TrueType em `Reports__RegularFont` e `Reports__BoldFont`.
 
 ## Validação e pendências

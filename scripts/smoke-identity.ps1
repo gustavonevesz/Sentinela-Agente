@@ -10,7 +10,10 @@ param(
     [switch]$IncludeIpam,
     [switch]$IncludeOperations,
     [switch]$IncludeEnergy,
-    [switch]$IncludeReports
+    [switch]$IncludeReports,
+    [switch]$IncludePilot,
+    [int]$PilotApiPid,
+    [string]$PilotPostgresBin
 )
 
 $ErrorActionPreference = 'Stop'
@@ -212,6 +215,11 @@ if ($IncludeEnergy) {
 }
 if ($IncludeReports) {
     & (Join-Path $PSScriptRoot 'smoke-reports.ps1') -Admin $admin -Member $member -Origin $Origin -Fixture (Split-Path $Pickup)
+}
+if ($IncludePilot) {
+    $fixture = Split-Path $Pickup
+    & (Join-Path $PSScriptRoot 'smoke-pilot-load.ps1') -Admin $admin -Origin $Origin -Fixture $fixture
+    & (Join-Path $PSScriptRoot 'smoke-pilot-recovery.ps1') -Admin $admin -Origin $Origin -Dotnet $Dotnet -ServerDll $ServerDll -Fixture $fixture -PgBin $PilotPostgresBin
 }
 $deactivate = @{ name = $updated.name; role = $updated.role; active = $false; expectedUpdatedAt = $updated.updatedAt }
 $disabled = Invoke-IdentityRequest "/admin/users/$($memberAccount.id)" 200 'PATCH' $admin $deactivate

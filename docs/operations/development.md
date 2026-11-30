@@ -84,4 +84,6 @@ Use `-IncludeEnergy` para verificar a simulação, o calendário, as exceções,
 
 Use `-IncludeReports` para verificar períodos de relatório, PDF e Excel, anexos em caixa sintética, retomada mensal e recibos de [notificações](reports.md).
 
+Use `-IncludePilot` para incluir as suítes de identidade, ativos, agente, IPAM, operações, Energy e relatórios, seguidas por carga com 650 identidades sintéticas e restauração em um banco novo. Disponibilize `node`, `pg_dump.exe` e `pg_restore.exe`. [Metodologia, evidências e limites do ensaio](pilot.md)
+
 Para incluir o smoke em navegador, disponibilize Microsoft Edge e configure `SENTINELA_BROWSER_MODULE` com o caminho absoluto para o pacote `playwright-core` em uma pasta de ferramentas local. Mantenha `node` no PATH. O teste usa o Edge em modo headless e recebe credenciais sintéticas pela entrada padrão.

@@ -9,10 +9,14 @@ param(
     [switch]$IncludeIpam,
     [switch]$IncludeOperations,
     [switch]$IncludeEnergy,
-    [switch]$IncludeReports
+    [switch]$IncludeReports,
+    [switch]$IncludePilot
 )
 
 $ErrorActionPreference = 'Stop'
+if ($IncludePilot) {
+    $IncludeAssets = $IncludeAgent = $IncludeIpam = $IncludeOperations = $IncludeEnergy = $IncludeReports = $true
+}
 $root = Split-Path -Parent $PSScriptRoot
 $serverDll = Join-Path $root 'src/server/bin/Debug/net10.0/Sentinela.Server.dll'
 $webRoot = Join-Path $root 'src/web/dist'
@@ -22,6 +26,10 @@ $bin = (Resolve-Path -LiteralPath $PostgresBin).Path
 $initdb = Join-Path $bin 'initdb.exe'
 $pgCtl = Join-Path $bin 'pg_ctl.exe'
 $psql = Join-Path $bin 'psql.exe'
+if ($IncludePilot -and (!(Get-Command node -ErrorAction SilentlyContinue) -or
+    !(Test-Path -LiteralPath (Join-Path $bin 'pg_dump.exe')) -or !(Test-Path -LiteralPath (Join-Path $bin 'pg_restore.exe')))) {
+    throw 'Disponibilize node, pg_dump.exe e pg_restore.exe para o ensaio piloto.'
+}
 
 function Invoke-Native {
     param([string]$Executable)
@@ -60,7 +68,10 @@ $migrator = New-Secret
 $runtime = New-Secret
 $pgStarted = $false
 $apiProcess = $null
-$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration', 'Identity__PickupDirectory', 'Pulse__HeartbeatSeconds', 'Pulse__TimeoutSeconds', 'Reports__PickupDirectory', 'Reports__IntervalSeconds')
+$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime',
+    'ConnectionStrings__Migration', 'Identity__PickupDirectory', 'Pulse__HeartbeatSeconds', 'Pulse__TimeoutSeconds',
+    'Reports__PickupDirectory', 'Reports__IntervalSeconds', 'Reports__DispatchEnabled',
+    'Operations__AllowWindowsChanges', 'Operations__EnrollmentHostname')
 $saved = @{}
 foreach ($name in $variables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
@@ -90,10 +101,15 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     if ($IncludeReports) {
         $env:Reports__PickupDirectory = Join-Path $run 'report-pickup'
         $env:Reports__IntervalSeconds = '2'
+        $env:Reports__DispatchEnabled = 'true'
     }
     if ($IncludeAgent) {
         $env:Pulse__HeartbeatSeconds = '2'
         $env:Pulse__TimeoutSeconds = '5'
+    }
+    if ($IncludePilot) {
+        $env:Operations__AllowWindowsChanges = 'false'
+        $env:Operations__EnrollmentHostname = 'false'
     }
     $env:ConnectionStrings__Runtime = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_runtime;Password=$runtime;Timeout=2;Command Timeout=2"
     $env:ConnectionStrings__Migration = $null
@@ -117,6 +133,12 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     }
     Invoke-Native curl.exe -fsS --max-time 5 -o NUL "$origin$($Matches[1])"
     Write-Host 'PASS web e API na mesma origem'
+    $pageHeaders = (Invoke-WebRequest -UseBasicParsing -Uri "$origin/" -TimeoutSec 5).Headers
+    $apiHeaders = (Invoke-WebRequest -UseBasicParsing -Uri "$origin/api/v1/system" -TimeoutSec 5).Headers
+    if ($pageHeaders['Content-Security-Policy'] -notmatch "frame-ancestors 'none'" -or
+        $pageHeaders['Referrer-Policy'] -ne 'no-referrer' -or $apiHeaders['X-Content-Type-Options'] -ne 'nosniff' -or
+        $apiHeaders['Cache-Control'] -ne 'no-store' -or $apiHeaders['Server']) { throw 'Cabecalhos de protecao incorretos' }
+    Write-Host 'PASS protecao de cabecalhos no painel e na API'
 
     $env:ConnectionStrings__Migration = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_migration;Password=$migrator"
     Push-Location (Split-Path $serverDll)
@@ -157,7 +179,7 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
     if ($IncludeIdentity -or $IncludeAssets -or $IncludeAgent -or $IncludeIpam -or $IncludeOperations -or $IncludeEnergy -or $IncludeReports) {
         $env:ConnectionStrings__Migration = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_migration;Password=$migrator"
         try {
-            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets -IncludeAgent:$IncludeAgent -IncludeIpam:$IncludeIpam -IncludeOperations:$IncludeOperations -IncludeEnergy:$IncludeEnergy -IncludeReports:$IncludeReports
+            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets -IncludeAgent:$IncludeAgent -IncludeIpam:$IncludeIpam -IncludeOperations:$IncludeOperations -IncludeEnergy:$IncludeEnergy -IncludeReports:$IncludeReports -IncludePilot:$IncludePilot -PilotApiPid $apiProcess.Id -PilotPostgresBin $bin
         } finally {
             $env:ConnectionStrings__Migration = $null
         }

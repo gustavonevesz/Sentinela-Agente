@@ -13,6 +13,7 @@ var migrate = args.SequenceEqual(["--migrate"]);
 var bootstrap = args.SequenceEqual(["--bootstrap-identity"]);
 AppContext.SetSwitch("Microsoft.AspNetCore.Authentication.SuppressAutoDefaultScheme", true);
 var builder = WebApplication.CreateBuilder(migrate || bootstrap ? [] : args);
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 
@@ -73,9 +74,20 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<PulseStatus>();
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing")) app.UseHsts();
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Correlation-ID"] = context.TraceIdentifier;
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["Referrer-Policy"] = "no-referrer";
+        if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/agent"))
+            headers.CacheControl = "no-store";
+        return Task.CompletedTask;
+    });
     using var scope = app.Logger.BeginScope(new Dictionary<string, object>
     {
         ["CorrelationId"] = context.TraceIdentifier

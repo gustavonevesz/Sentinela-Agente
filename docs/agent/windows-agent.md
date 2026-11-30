@@ -41,4 +41,4 @@ O Worker usa HTTPS com a validação de certificados da plataforma, sem seguir r
 
 Após `--migrate`, aplique [agent-grants.sql](../../infrastructure/postgres/agent-grants.sql). Use a suíte local com `-IncludeAssets -IncludeAgent` depois de compilar servidor, Worker, UI local e web. Os testes exercitam DPAPI e a integração com um Worker sintético.
 
-Ficam para a validação em VM e o piloto a instalação pelo SCM, permissões de WMI por perfil de serviço, certificados institucionais, ensaios de carga com 650 agentes e rotação programada. O comando de renomeação de hostname pertence à Fase 06 e a distribuição de instalador assinado à Fase 10.
+O ensaio de carga local exercita o protocolo com 650 identidades sintéticas. A validação em VM e no piloto inclui instalação pelo SCM, permissões de WMI por perfil de serviço, certificados institucionais e rotação programada. O comando de renomeação de hostname pertence à Fase 06 e a distribuição de instalador assinado à Fase 10. [Evidências e preparação do piloto](../operations/pilot.md)

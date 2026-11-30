@@ -9,6 +9,7 @@ internal sealed class ReportWorker(IServiceScopeFactory scopes, TimeProvider clo
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!config.GetValue("Reports:DispatchEnabled", true)) return;
         var period = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Reports:IntervalSeconds", 45), 2, 600));
         using var timer = new PeriodicTimer(period);
         do

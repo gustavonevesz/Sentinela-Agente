@@ -4,6 +4,8 @@ Plataforma interna de TI para inventário, gestão patrimonial, endereçamento I
 
 A Fase 08 acrescenta relatórios executivos e técnicos em PDF e Excel, com agenda mensal e histórico de envios.
 
+Na Fase 09, a suíte local exercita o hardening da API, a carga de referência e a recuperação do banco com dados sintéticos.
+
 - [Preparar, executar e testar o ambiente de desenvolvimento](docs/operations/development.md)
 - [ADR da Fase 01](docs/adr/0001-core-foundation.md)
 - [ADR da Fase 02](docs/adr/0002-identity.md)
@@ -17,6 +19,7 @@ A Fase 08 acrescenta relatórios executivos e técnicos em PDF e Excel, com agen
 - [Operações controladas e limites de validação](docs/agent/controlled-operations.md)
 - [Políticas, avaliação e indicadores do Energy](docs/operations/energy.md)
 - [Relatórios, agenda mensal e teste de notificações](docs/operations/reports.md)
+- [Hardening, ensaio de recuperação e preparação do piloto](docs/operations/pilot.md)
 
 - [Fundação técnica, ambiente, arquitetura e pendências](docs/foundation.md)
 - [Requisitos, regras e rastreabilidade](docs/requirements/baseline.md)

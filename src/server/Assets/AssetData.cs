@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Sentinela.Server.Agents;
 using Sentinela.Server.Ipam;
 using Sentinela.Server.Operations;
+using Sentinela.Server.Energy;
 
 namespace Sentinela.Server.Assets;
 
@@ -28,12 +29,20 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
     public DbSet<IpDismissal> IpDismissals => Set<IpDismissal>();
     public DbSet<DeviceOperation> Operations => Set<DeviceOperation>();
     public DbSet<DeviceOperationReceipt> OperationReceipts => Set<DeviceOperationReceipt>();
+    public DbSet<EnergyCategory> EnergyCategories => Set<EnergyCategory>();
+    public DbSet<EnergyProfile> EnergyProfiles => Set<EnergyProfile>();
+    public DbSet<EnergyPolicy> EnergyPolicies => Set<EnergyPolicy>();
+    public DbSet<CalendarDay> CalendarDays => Set<CalendarDay>();
+    public DbSet<EnergyException> EnergyExceptions => Set<EnergyException>();
+    public DbSet<EnergyRun> EnergyRuns => Set<EnergyRun>();
+    public DbSet<EnergyDecision> EnergyDecisions => Set<EnergyDecision>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         AgentData.Map(model);
         IpamSchema.Map(model);
         OperationSchema.Map(model);
+        EnergySchema.Map(model);
         model.Entity<Sector>(entity =>
         {
             entity.ToTable("sectors", "assets");

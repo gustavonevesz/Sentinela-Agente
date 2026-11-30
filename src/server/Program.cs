@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Sentinela.Server.Agents;
 using Sentinela.Server.Assets;
+using Sentinela.Server.Energy;
 using Sentinela.Server.Foundation;
 using Sentinela.Server.Identity;
 using Sentinela.Server.Ipam;
@@ -28,6 +29,8 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("ipam-write", context => IdentityModule.PerClient(context, 60)));
 builder.Services.AddRateLimiter(options =>
     options.AddPolicy("operation-write", context => IdentityModule.PerClient(context, 30)));
+builder.Services.AddRateLimiter(options =>
+    options.AddPolicy("energy-write", context => IdentityModule.PerClient(context, 40)));
 
 if (migrate)
 {
@@ -58,7 +61,8 @@ builder.Services.AddHealthChecks()
     .AddCheck<AssetReadiness>("assets", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<AgentReadiness>("agents", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<IpamReadiness>("ipam", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
-    .AddCheck<OperationReadiness>("operations", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+    .AddCheck<OperationReadiness>("operations", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
+    .AddCheck<EnergyReadiness>("energy", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<PulseStatus>();
@@ -89,6 +93,7 @@ app.MapAssetModule();
 app.MapAgentModule();
 app.MapIpam();
 app.MapOperations();
+app.MapEnergy();
 app.Run();
 
 static HealthCheckOptions CreateHealthOptions(

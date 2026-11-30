@@ -241,6 +241,8 @@ function ObservationForm({ assetId, inputId, onSaved }: {
 function eventLabel(event: AssetEvent) {
   if (event.action === 'inventory.observed') return 'Observação de inventário registrada'
   if (event.action === 'ipam.interface-bound') return 'Interface vinculada ao contexto de rede'
+  if (event.action === 'energy.profile') return 'Classificação energética atualizada'
+  if (event.action === 'energy.exception') return 'Exceção energética registrada'
   if (event.action.startsWith('operation.')) {
     if (event.action === 'operation.requested') return 'Operação solicitada'
     if (event.action === 'operation.reviewed') return 'Operação revisada'

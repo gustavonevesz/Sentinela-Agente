@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { chromium } = require(process.env.SENTINELA_BROWSER_MODULE)
 
 async function run() {
-  const { origin, login, password, assets, ipam, operations } = JSON.parse(readFileSync(0, 'utf8'))
+  const { origin, login, password, assets, ipam, operations, energy } = JSON.parse(readFileSync(0, 'utf8'))
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage()
@@ -22,6 +22,7 @@ async function run() {
     await page.getByRole('heading', { name: 'Patrimônios e inventário' }).waitFor()
     if (assets) await verifyAssetDashboard(page, operations)
     if (ipam) await verifyIpam(page)
+    if (energy) await verifyEnergy(page)
     await page.getByRole('button', { name: 'Estado do sistema' }).click()
     await page.getByRole('heading', { name: 'Estado do sistema' }).waitFor()
     await page.getByRole('button', { name: 'Usuários e permissões' }).click()
@@ -82,6 +83,16 @@ async function verifyIpam(page) {
   await page.getByRole('heading', { name: 'Central de conflitos', exact: true }).waitFor()
   await page.getByText('Nenhuma ocorrência para este filtro.', { exact: true }).waitFor()
   console.log('PASS IPAM browser context, range, IP grid and conflict center')
+}
+
+async function verifyEnergy(page) {
+  await page.getByRole('button', { name: 'Energy', exact: true }).click()
+  await page.getByRole('heading', { name: 'Sentinela Energy', exact: true }).waitFor()
+  await page.getByText('Políticas e horários', { exact: true }).click()
+  assert.equal(await page.getByLabel('Horário de referência', { exact: true }).inputValue(), '22:00')
+  await page.getByRole('button', { name: 'Executar análise', exact: true }).click()
+  await page.getByRole('region', { name: 'Resultados da análise' }).getByText('0 desligamentos executados').waitFor()
+  console.log('PASS Energy browser 22h reference, simulation and results')
 }
 
 run().catch(error => {

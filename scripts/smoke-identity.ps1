@@ -8,7 +8,8 @@ param(
     [switch]$IncludeAssets,
     [switch]$IncludeAgent,
     [switch]$IncludeIpam,
-    [switch]$IncludeOperations
+    [switch]$IncludeOperations,
+    [switch]$IncludeEnergy
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,7 +98,7 @@ if ($env:SENTINELA_BROWSER_MODULE) {
     $env:PGPASSWORD = $null
     $env:ConnectionStrings__Migration = $null
     try {
-        @{ origin = $Origin; login = 'admin.teste'; password = $adminPassword; assets = [bool]$IncludeAssets; ipam = [bool]$IncludeIpam; operations = [bool]$IncludeOperations } | ConvertTo-Json -Compress |
+        @{ origin = $Origin; login = 'admin.teste'; password = $adminPassword; assets = [bool]$IncludeAssets; ipam = [bool]$IncludeIpam; operations = [bool]$IncludeOperations; energy = [bool]$IncludeEnergy } | ConvertTo-Json -Compress |
             & node (Join-Path $PSScriptRoot 'smoke-identity-browser.cjs')
         if ($LASTEXITCODE) { throw 'Falha no smoke de identidade em navegador' }
     } finally {
@@ -204,6 +205,9 @@ if ($IncludeIpam) {
 }
 if ($IncludeOperations) {
     & (Join-Path $PSScriptRoot 'smoke-operations.ps1') -Admin $admin -Member $member -Origin $Origin -Dotnet $Dotnet -Fixture (Split-Path $Pickup)
+}
+if ($IncludeEnergy) {
+    & (Join-Path $PSScriptRoot 'smoke-energy.ps1') -Admin $admin -Member $member
 }
 $deactivate = @{ name = $updated.name; role = $updated.role; active = $false; expectedUpdatedAt = $updated.updatedAt }
 $disabled = Invoke-IdentityRequest "/admin/users/$($memberAccount.id)" 200 'PATCH' $admin $deactivate

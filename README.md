@@ -2,7 +2,7 @@
 
 Plataforma interna de TI para inventário, gestão patrimonial, endereçamento IP, disponibilidade e operações administrativas controladas em computadores Windows.
 
-A Fase 06 acrescenta operações controladas de inventário, hostname, IPv4 e DNS, com simulação, recibos e auditoria.
+A Fase 07 acrescenta Sentinela Energy com políticas, simulações, avaliação de contato e estimativas energéticas.
 
 - [Preparar, executar e testar o ambiente de desenvolvimento](docs/operations/development.md)
 - [ADR da Fase 01](docs/adr/0001-core-foundation.md)
@@ -15,6 +15,7 @@ A Fase 06 acrescenta operações controladas de inventário, hostname, IPv4 e DN
 - [Contrato e regras do IPAM](docs/api/ipam.md)
 - [ADR da Fase 05](docs/adr/0005-ipam-alerts.md)
 - [Operações controladas e limites de validação](docs/agent/controlled-operations.md)
+- [Políticas, avaliação e indicadores do Energy](docs/operations/energy.md)
 
 - [Fundação técnica, ambiente, arquitetura e pendências](docs/foundation.md)
 - [Requisitos, regras e rastreabilidade](docs/requirements/baseline.md)

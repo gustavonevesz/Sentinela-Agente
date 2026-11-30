@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { chromium } = require(process.env.SENTINELA_BROWSER_MODULE)
 
 async function run() {
-  const { origin, login, password, assets, ipam, operations, energy } = JSON.parse(readFileSync(0, 'utf8'))
+  const { origin, login, password, assets, ipam, operations, energy, reports } = JSON.parse(readFileSync(0, 'utf8'))
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage()
@@ -23,6 +23,7 @@ async function run() {
     if (assets) await verifyAssetDashboard(page, operations)
     if (ipam) await verifyIpam(page)
     if (energy) await verifyEnergy(page)
+    if (reports) await verifyReports(page)
     await page.getByRole('button', { name: 'Estado do sistema' }).click()
     await page.getByRole('heading', { name: 'Estado do sistema' }).waitFor()
     await page.getByRole('button', { name: 'Usuários e permissões' }).click()
@@ -93,6 +94,32 @@ async function verifyEnergy(page) {
   await page.getByRole('button', { name: 'Executar análise', exact: true }).click()
   await page.getByRole('region', { name: 'Resultados da análise' }).getByText('0 desligamentos executados').waitFor()
   console.log('PASS Energy browser 22h reference, simulation and results')
+}
+
+async function verifyReports(page) {
+  await page.getByRole('button', { name: 'Relatórios', exact: true }).click()
+  await page.getByRole('heading', { name: 'Relatórios e BI', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Gerar relatório', exact: true }).click()
+  await page.getByRole('button', { name: 'Pré-visualizar', exact: true }).click()
+  await page.getByRole('region', { name: 'Conteúdo do relatório' }).getByRole('heading', { name: 'Relatório executivo' }).waitFor()
+  await page.getByRole('heading', { name: 'Evolução de conflitos abertos' }).waitFor()
+  await page.getByRole('combobox', { name: /Ação/ }).selectOption('generate')
+  await page.getByRole('button', { name: 'Gerar arquivos', exact: true }).click()
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'PDF', exact: true }).click(),
+  ])
+  assert.match(pdf.suggestedFilename(), /^sentinela-[a-f0-9]{32}\.pdf$/)
+  assert.equal(await pdf.failure(), null)
+  await page.getByRole('button', { name: 'Envios automáticos', exact: true }).click()
+  assert.equal(await page.getByLabel('Dia do mês', { exact: true }).inputValue(), '5')
+  assert.equal(await page.getByLabel('Horário em São Paulo', { exact: true }).inputValue(), '08:00')
+  await page.getByRole('combobox', { name: /Ação/ }).selectOption('preview')
+  await page.getByRole('button', { name: 'Pré-visualizar envio', exact: true }).click()
+  await page.getByRole('region', { name: 'Conteúdo do relatório' }).getByRole('heading', { name: 'Relatório executivo' }).waitFor()
+  await page.getByRole('button', { name: 'Histórico de envios', exact: true }).click()
+  await page.getByText('Nenhum envio registrado.', { exact: true }).waitFor()
+  console.log('PASS reports browser preview, PDF download, monthly defaults and delivery history')
 }
 
 run().catch(error => {

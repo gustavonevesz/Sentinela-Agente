@@ -4,6 +4,7 @@ using Sentinela.Server.Agents;
 using Sentinela.Server.Ipam;
 using Sentinela.Server.Operations;
 using Sentinela.Server.Energy;
+using Sentinela.Server.Reports;
 
 namespace Sentinela.Server.Assets;
 
@@ -36,6 +37,11 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
     public DbSet<EnergyException> EnergyExceptions => Set<EnergyException>();
     public DbSet<EnergyRun> EnergyRuns => Set<EnergyRun>();
     public DbSet<EnergyDecision> EnergyDecisions => Set<EnergyDecision>();
+    public DbSet<ReportSchedule> ReportSchedules => Set<ReportSchedule>();
+    public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
+    public DbSet<ReportDelivery> ReportDeliveries => Set<ReportDelivery>();
+    public DbSet<ReportAttempt> ReportAttempts => Set<ReportAttempt>();
+    public DbSet<ReportFile> ReportFiles => Set<ReportFile>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -43,6 +49,7 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
         IpamSchema.Map(model);
         OperationSchema.Map(model);
         EnergySchema.Map(model);
+        ReportSchema.Map(model);
         model.Entity<Sector>(entity =>
         {
             entity.ToTable("sectors", "assets");

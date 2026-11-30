@@ -1,10 +1,11 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, Boxes, LogOut, Network, Shield, TriangleAlert, UserRound, Zap } from 'lucide-react'
+import { Activity, Boxes, ChartNoAxesCombined, LogOut, Network, Shield, TriangleAlert, UserRound, Zap } from 'lucide-react'
 import mark from '../../../design/sentinela-symbol.svg'
 import { SystemHealth } from './SystemHealth'
 import { AssetDashboard } from './assets/AssetDashboard'
 import { EnergyPage } from './energy/EnergyPage'
+import { ReportsPage } from './reports/ReportsPage'
 import { IpMap } from './ipam/IpMap'
 import { IpIncidents, IpNotifications } from './ipam/IpIncidents'
 import { AdminDirectory } from './identity/AdminDirectory'
@@ -13,7 +14,7 @@ import { AccountProfile } from './identity/AccountProfile'
 import { ApiError, identityRequest, type Profile } from './identity/client'
 import './styles.css'
 
-type View = 'assets' | 'system' | 'profile' | 'directory' | 'ipam' | 'incidents' | 'energy'
+type View = 'assets' | 'system' | 'profile' | 'directory' | 'ipam' | 'incidents' | 'energy' | 'reports'
 
 function Brand() {
   return <div className="flex items-center gap-3">
@@ -89,7 +90,7 @@ function App() {
   const canReadAssets = account.permissions.includes('assets.read')
   const canManageAssets = account.permissions.includes('assets.manage')
   const selected = account.mustChangePassword ? 'profile' :
-    (view === 'directory' && !canAdmin) || (['assets', 'ipam', 'incidents', 'energy'].includes(view) && !canReadAssets) ? 'system' : view
+    (view === 'directory' && !canAdmin) || (['assets', 'ipam', 'incidents', 'energy', 'reports'].includes(view) && !canReadAssets) ? 'system' : view
 
   return <>
     <header className="border-b border-line bg-panel">
@@ -117,6 +118,8 @@ function App() {
           onClick={() => { setView('incidents'); refreshAlerts() }}><TriangleAlert size={16} aria-hidden="true" /> Conflitos</button>}
         {canReadAssets && <button className="secondary-button" aria-current={selected === 'energy' ? 'page' : undefined}
           onClick={() => setView('energy')}><Zap size={16} aria-hidden="true" /> Energy</button>}
+        {canReadAssets && <button className="secondary-button" aria-current={selected === 'reports' ? 'page' : undefined}
+          onClick={() => setView('reports')}><ChartNoAxesCombined size={16} aria-hidden="true" /> Relatórios</button>}
         <button className="secondary-button" aria-current={selected === 'system' ? 'page' : undefined} onClick={() => setView('system')}>
           <Activity size={16} aria-hidden="true" /> Estado do sistema
         </button>
@@ -129,6 +132,7 @@ function App() {
       {selected === 'incidents' && <IpIncidents canWrite={canManageAssets} selected={incident} onSelected={setIncident}
         revision={alertRevision} onChanged={refreshAlerts} />}
       {selected === 'energy' && <EnergyPage canWrite={canManageAssets} />}
+      {selected === 'reports' && <ReportsPage canWrite={canManageAssets} />}
       {selected === 'system' && <SystemHealth />}
       {selected === 'profile' && <AccountProfile profile={profile} refresh={load}
         signedOut={endSession} />}

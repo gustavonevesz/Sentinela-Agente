@@ -7,6 +7,7 @@ using Sentinela.Server.Foundation;
 using Sentinela.Server.Identity;
 using Sentinela.Server.Ipam;
 using Sentinela.Server.Operations;
+using Sentinela.Server.Reports;
 
 var migrate = args.SequenceEqual(["--migrate"]);
 var bootstrap = args.SequenceEqual(["--bootstrap-identity"]);
@@ -31,6 +32,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("operation-write", context => IdentityModule.PerClient(context, 30)));
 builder.Services.AddRateLimiter(options =>
     options.AddPolicy("energy-write", context => IdentityModule.PerClient(context, 40)));
+builder.Services.AddRateLimiter(options =>
+    options.AddPolicy("report-work", context => IdentityModule.PerClient(context, 40)));
+builder.Services.AddSingleton<ReportExporter>();
+builder.Services.AddSingleton<ReportMail>();
+builder.Services.AddHostedService<ReportWorker>();
 
 if (migrate)
 {
@@ -62,7 +68,8 @@ builder.Services.AddHealthChecks()
     .AddCheck<AgentReadiness>("agents", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<IpamReadiness>("ipam", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
     .AddCheck<OperationReadiness>("operations", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
-    .AddCheck<EnergyReadiness>("energy", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+    .AddCheck<EnergyReadiness>("energy", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
+    .AddCheck<ReportReadiness>("reports", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<PulseStatus>();
@@ -94,6 +101,7 @@ app.MapAgentModule();
 app.MapIpam();
 app.MapOperations();
 app.MapEnergy();
+app.MapReports();
 app.Run();
 
 static HealthCheckOptions CreateHealthOptions(

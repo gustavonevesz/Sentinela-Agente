@@ -8,7 +8,8 @@ param(
     [switch]$IncludeAgent,
     [switch]$IncludeIpam,
     [switch]$IncludeOperations,
-    [switch]$IncludeEnergy
+    [switch]$IncludeEnergy,
+    [switch]$IncludeReports
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,7 +60,7 @@ $migrator = New-Secret
 $runtime = New-Secret
 $pgStarted = $false
 $apiProcess = $null
-$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration', 'Identity__PickupDirectory', 'Pulse__HeartbeatSeconds', 'Pulse__TimeoutSeconds')
+$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration', 'Identity__PickupDirectory', 'Pulse__HeartbeatSeconds', 'Pulse__TimeoutSeconds', 'Reports__PickupDirectory', 'Reports__IntervalSeconds')
 $saved = @{}
 foreach ($name in $variables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
@@ -86,6 +87,10 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     $env:ASPNETCORE_ENVIRONMENT = 'Testing'
     $env:ASPNETCORE_WEBROOT = $webRoot
     $env:Identity__PickupDirectory = Join-Path $run 'pickup'
+    if ($IncludeReports) {
+        $env:Reports__PickupDirectory = Join-Path $run 'report-pickup'
+        $env:Reports__IntervalSeconds = '2'
+    }
     if ($IncludeAgent) {
         $env:Pulse__HeartbeatSeconds = '2'
         $env:Pulse__TimeoutSeconds = '5'
@@ -128,7 +133,7 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     $identityMigrationCount = 'SELECT count(*) FROM "public"."__IdentityMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
     if ($LASTEXITCODE -or $identityMigrationCount -ne '1') { throw 'Esperada uma migration de identidade após duas execuções' }
     $assetMigrationCount = 'SELECT count(*) FROM "public"."__AssetMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
-    if ($LASTEXITCODE -or $assetMigrationCount -ne '5') { throw 'Esperadas cinco migrations do domínio de patrimônios após duas execuções' }
+    if ($LASTEXITCODE -or $assetMigrationCount -ne '6') { throw 'Esperadas seis migrations do domínio de patrimônios após duas execuções' }
     Write-Host 'PASS migration repetida'
     @'
 GRANT USAGE ON SCHEMA foundation TO sentinela_runtime;
@@ -141,6 +146,7 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/ipam-grants.sql')
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/operation-grants.sql')
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/energy-grants.sql')
+    Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/report-grants.sql')
 
     $privileges = & $psql @psqlArgs -d sentinela_test -Atc "SELECT has_schema_privilege('sentinela_runtime', 'foundation', 'CREATE'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'INSERT'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'SELECT')"
     if ($LASTEXITCODE -or $privileges -ne 'f|f|t') { throw 'Privilégios inesperados do runtime' }
@@ -148,10 +154,10 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
     Assert-Http '/health/ready' 200 @{ status = 'healthy' }
     Assert-Http '/api/v1/system' 200 ([ordered]@{ name = 'Sentinela'; apiVersion = 'v1' })
 
-    if ($IncludeIdentity -or $IncludeAssets -or $IncludeAgent -or $IncludeIpam -or $IncludeOperations -or $IncludeEnergy) {
+    if ($IncludeIdentity -or $IncludeAssets -or $IncludeAgent -or $IncludeIpam -or $IncludeOperations -or $IncludeEnergy -or $IncludeReports) {
         $env:ConnectionStrings__Migration = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_migration;Password=$migrator"
         try {
-            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets -IncludeAgent:$IncludeAgent -IncludeIpam:$IncludeIpam -IncludeOperations:$IncludeOperations -IncludeEnergy:$IncludeEnergy
+            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets -IncludeAgent:$IncludeAgent -IncludeIpam:$IncludeIpam -IncludeOperations:$IncludeOperations -IncludeEnergy:$IncludeEnergy -IncludeReports:$IncludeReports
         } finally {
             $env:ConnectionStrings__Migration = $null
         }

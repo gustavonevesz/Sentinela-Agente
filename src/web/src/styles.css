@@ -53,8 +53,15 @@ body {
   .secondary-button {
     @apply border border-line bg-panel hover:bg-hover;
   }
-  .secondary-button[aria-current] {
+  .secondary-button[aria-current],
+  .secondary-button[aria-pressed="true"] {
     @apply border-accent text-accent;
+  }
+  .asset-drawer {
+    @apply fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-2xl overflow-y-auto border-l border-line bg-base text-[#e5edf7];
+  }
+  .asset-drawer::backdrop {
+    background: rgb(3 9 19 / 72%);
   }
   .password-toggle {
     @apply absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-muted hover:text-white;

@@ -1,15 +1,16 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, LogOut, Shield, UserRound } from 'lucide-react'
+import { Activity, Boxes, LogOut, Shield, UserRound } from 'lucide-react'
 import mark from '../../../design/sentinela-symbol.svg'
 import { SystemHealth } from './SystemHealth'
+import { AssetDashboard } from './assets/AssetDashboard'
 import { AdminDirectory } from './identity/AdminDirectory'
 import { Login } from './identity/Login'
 import { AccountProfile } from './identity/AccountProfile'
 import { ApiError, identityRequest, type Profile } from './identity/client'
 import './styles.css'
 
-type View = 'system' | 'profile' | 'directory'
+type View = 'assets' | 'system' | 'profile' | 'directory'
 
 function Brand() {
   return <div className="flex items-center gap-3">
@@ -23,7 +24,7 @@ function Brand() {
 
 function App() {
   const [profile, setProfile] = useState<Profile | null>()
-  const [view, setView] = useState<View>('system')
+  const [view, setView] = useState<View>('assets')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [signingOut, setSigningOut] = useState(false)
@@ -51,7 +52,7 @@ function App() {
   const endSession = (message = '') => {
     setNotice(message)
     setProfile(null)
-    setView('system')
+    setView('assets')
   }
   async function signOut() {
     setSigningOut(true)
@@ -78,7 +79,9 @@ function App() {
 
   const account = profile.account
   const canAdmin = account.permissions.includes('identity.directory.manage')
-  const selected = account.mustChangePassword ? 'profile' : view === 'directory' && !canAdmin ? 'system' : view
+  const canReadAssets = account.permissions.includes('assets.read')
+  const selected = account.mustChangePassword ? 'profile' :
+    (view === 'directory' && !canAdmin) || (view === 'assets' && !canReadAssets) ? 'system' : view
 
   return <>
     <header className="border-b border-line bg-panel">
@@ -96,6 +99,8 @@ function App() {
     </header>
     <main className="mx-auto max-w-6xl px-6 py-8">
       {!account.mustChangePassword && <nav aria-label="Navegação principal" className="mb-7 flex flex-wrap gap-3">
+        {canReadAssets && <button className="secondary-button" aria-current={selected === 'assets' ? 'page' : undefined}
+          onClick={() => setView('assets')}><Boxes size={16} aria-hidden="true" /> Patrimônios</button>}
         <button className="secondary-button" aria-current={selected === 'system' ? 'page' : undefined} onClick={() => setView('system')}>
           <Activity size={16} aria-hidden="true" /> Estado do sistema
         </button>
@@ -103,6 +108,7 @@ function App() {
           onClick={() => setView('directory')}><Shield size={16} aria-hidden="true" /> Usuários e permissões</button>}
       </nav>}
       {error && <p className="message-error mb-5" role="alert">{error}</p>}
+      {selected === 'assets' && <AssetDashboard canWrite={account.permissions.includes('assets.manage')} />}
       {selected === 'system' && <SystemHealth />}
       {selected === 'profile' && <AccountProfile profile={profile} refresh={load}
         signedOut={endSession} />}

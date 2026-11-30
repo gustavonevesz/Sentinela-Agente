@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Sentinela.Server.Assets;
 using Sentinela.Server.Foundation;
 using Sentinela.Server.Identity;
 
@@ -16,6 +17,7 @@ var connectionString = builder.Configuration.GetConnectionString(connectionName)
 builder.Services.AddDbContext<FoundationDbContext>(options =>
     options.UseNpgsql(connectionString, postgres => postgres.SetPostgresVersion(17, 0)));
 builder.AddIdentityModule(bootstrap ? builder.Configuration.GetConnectionString("Migration") : connectionString);
+builder.AddAssetModule(connectionString);
 
 if (migrate)
 {
@@ -28,6 +30,7 @@ if (migrate)
     await using var scope = host.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<FoundationDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<AssetData>().Database.MigrateAsync();
     return;
 }
 
@@ -41,7 +44,8 @@ if (bootstrap)
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseReadiness>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
-    .AddCheck<IdentityReadiness>("identity", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+    .AddCheck<IdentityReadiness>("identity", tags: ["ready"], timeout: TimeSpan.FromSeconds(3))
+    .AddCheck<AssetReadiness>("assets", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 app.Use(async (context, next) =>
@@ -67,6 +71,7 @@ app.MapHealthChecks("/health/live", CreateHealthOptions(_ => false));
 app.MapHealthChecks("/health/ready", CreateHealthOptions(check => check.Tags.Contains("ready")));
 app.MapGet("/api/v1/system", () => new { name = "Sentinela", apiVersion = "v1" });
 app.MapIdentityModule();
+app.MapAssetModule();
 app.Run();
 
 static HealthCheckOptions CreateHealthOptions(

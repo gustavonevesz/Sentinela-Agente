@@ -10,6 +10,8 @@ internal static partial class IdentityPolicy
     public const string Administrator = "administrator";
     public const string Member = "member";
     public const string DirectoryManage = "identity.directory.manage";
+    public const string AssetRead = "assets.read";
+    public const string AssetManage = "assets.manage";
     public const string Recovery = "recovery";
     public const string Email = "email";
     public const string Phone = "phone";
@@ -29,8 +31,14 @@ internal static partial class IdentityPolicy
     public static string HashToken(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token.ToUpperInvariant())));
 
-    public static string[] Permissions(Account account) =>
-        account.Role == Administrator && !account.MustChangePassword ? [DirectoryManage] : [];
+    public static string[] Permissions(Account account)
+    {
+        if (account.MustChangePassword)
+        {
+            return [];
+        }
+        return account.Role == Administrator ? [DirectoryManage, AssetRead, AssetManage] : [AssetRead];
+    }
 
     [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]{2,63}\z", RegexOptions.CultureInvariant)]
     private static partial Regex LoginPattern();

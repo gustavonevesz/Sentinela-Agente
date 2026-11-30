@@ -41,7 +41,7 @@ internal static class IdentityModule
         });
     }
 
-    private static RateLimitPartition<string> PerClient(HttpContext context, int permits) =>
+    internal static RateLimitPartition<string> PerClient(HttpContext context, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ =>
             new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
 

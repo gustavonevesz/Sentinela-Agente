@@ -3,7 +3,8 @@ param(
     [string]$Dotnet = 'dotnet',
     [int]$DatabasePort = 55432,
     [int]$ApiPort = 5075,
-    [switch]$IncludeIdentity
+    [switch]$IncludeIdentity,
+    [switch]$IncludeAssets
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,7 +55,7 @@ $migrator = New-Secret
 $runtime = New-Secret
 $pgStarted = $false
 $apiProcess = $null
-$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_URLS', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration', 'Identity__PickupDirectory')
+$variables = @('PGPASSWORD', 'ASPNETCORE_ENVIRONMENT', 'ASPNETCORE_WEBROOT', 'ConnectionStrings__Runtime', 'ConnectionStrings__Migration', 'Identity__PickupDirectory')
 $saved = @{}
 foreach ($name in $variables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
@@ -79,13 +80,13 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     if ($LASTEXITCODE) { throw 'Falha ao provisionar o banco isolado' }
 
     $env:ASPNETCORE_ENVIRONMENT = 'Testing'
-    $env:ASPNETCORE_URLS = "http://127.0.0.1:$ApiPort"
     $env:ASPNETCORE_WEBROOT = $webRoot
     $env:Identity__PickupDirectory = Join-Path $run 'pickup'
     $env:ConnectionStrings__Runtime = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_runtime;Password=$runtime;Timeout=2;Command Timeout=2"
     $env:ConnectionStrings__Migration = $null
     $env:PGPASSWORD = $null
-    $apiProcess = Start-Process -FilePath $Dotnet -ArgumentList "`"$serverDll`"" -WorkingDirectory (Split-Path $serverDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $run 'api.log') -RedirectStandardError (Join-Path $run 'api-error.log')
+    $apiArguments = '"{0}" --urls http://127.0.0.1:{1}' -f $serverDll, $ApiPort
+    $apiProcess = Start-Process -FilePath $Dotnet -ArgumentList $apiArguments -WorkingDirectory (Split-Path $serverDll) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $run 'api.log') -RedirectStandardError (Join-Path $run 'api-error.log')
     for ($attempt = 0; $attempt -lt 40; $attempt++) {
         if ($apiProcess.HasExited) { throw "API encerrou. Consulte $run." }
         $listen = & curl.exe -s --max-time 1 -o NUL -w '%{http_code}' "http://127.0.0.1:$ApiPort/health/live"
@@ -118,6 +119,8 @@ GRANT CONNECT ON DATABASE sentinela_test TO sentinela_runtime;
     if ($LASTEXITCODE -or $migrationCount -ne '1') { throw 'Esperada uma migration após duas execuções' }
     $identityMigrationCount = 'SELECT count(*) FROM "public"."__IdentityMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
     if ($LASTEXITCODE -or $identityMigrationCount -ne '1') { throw 'Esperada uma migration de identidade após duas execuções' }
+    $assetMigrationCount = 'SELECT count(*) FROM "public"."__AssetMigrationsHistory";' | & $psql @psqlArgs -d sentinela_test -Atq
+    if ($LASTEXITCODE -or $assetMigrationCount -ne '1') { throw 'Esperada uma migration de patrimônios após duas execuções' }
     Write-Host 'PASS migration repetida'
     @'
 GRANT USAGE ON SCHEMA foundation TO sentinela_runtime;
@@ -125,6 +128,7 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
 '@ | & $psql @psqlArgs -d sentinela_test
     if ($LASTEXITCODE) { throw 'Falha ao liberar a leitura da revisão' }
     Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/identity-grants.sql')
+    Invoke-Native $psql @psqlArgs -d sentinela_test -f (Join-Path $root 'infrastructure/postgres/asset-grants.sql')
 
     $privileges = & $psql @psqlArgs -d sentinela_test -Atc "SELECT has_schema_privilege('sentinela_runtime', 'foundation', 'CREATE'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'INSERT'), has_table_privilege('sentinela_runtime', 'foundation.schema_revision', 'SELECT')"
     if ($LASTEXITCODE -or $privileges -ne 'f|f|t') { throw 'Privilégios inesperados do runtime' }
@@ -132,10 +136,10 @@ GRANT SELECT ON foundation.schema_revision TO sentinela_runtime;
     Assert-Http '/health/ready' 200 @{ status = 'healthy' }
     Assert-Http '/api/v1/system' 200 ([ordered]@{ name = 'Sentinela'; apiVersion = 'v1' })
 
-    if ($IncludeIdentity) {
+    if ($IncludeIdentity -or $IncludeAssets) {
         $env:ConnectionStrings__Migration = "Host=127.0.0.1;Port=$DatabasePort;Database=sentinela_test;Username=sentinela_migration;Password=$migrator"
         try {
-            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs
+            & (Join-Path $PSScriptRoot 'smoke-identity.ps1') -Origin $origin -Dotnet $Dotnet -ServerDll $serverDll -Pickup $env:Identity__PickupDirectory -Psql $psql -AdminArguments $psqlArgs -IncludeAssets:$IncludeAssets
         } finally {
             $env:ConnectionStrings__Migration = $null
         }

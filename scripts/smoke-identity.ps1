@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$ServerDll,
     [Parameter(Mandatory)][string]$Pickup,
     [Parameter(Mandatory)][string]$Psql,
-    [Parameter(Mandatory)][string[]]$AdminArguments
+    [Parameter(Mandatory)][string[]]$AdminArguments,
+    [switch]$IncludeAssets
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,7 @@ function Invoke-IdentityRequest {
     if ($Session) { $request.WebSession = $Session }
     if ($null -ne $Payload) {
         $request.ContentType = 'application/json'
-        $request.Body = [Text.Encoding]::UTF8.GetBytes(($Payload | ConvertTo-Json -Compress))
+        $request.Body = [Text.Encoding]::UTF8.GetBytes(($Payload | ConvertTo-Json -Depth 8 -Compress))
     }
     try {
         $response = Invoke-WebRequest @request
@@ -93,7 +94,7 @@ if ($env:SENTINELA_BROWSER_MODULE) {
     $env:PGPASSWORD = $null
     $env:ConnectionStrings__Migration = $null
     try {
-        @{ origin = $Origin; login = 'admin.teste'; password = $adminPassword } | ConvertTo-Json -Compress |
+        @{ origin = $Origin; login = 'admin.teste'; password = $adminPassword; assets = [bool]$IncludeAssets } | ConvertTo-Json -Compress |
             & node (Join-Path $PSScriptRoot 'smoke-identity-browser.cjs')
         if ($LASTEXITCODE) { throw 'Falha no smoke de identidade em navegador' }
     } finally {
@@ -189,6 +190,9 @@ $null = Invoke-IdentityRequest '/auth/sign-in' 200 'POST' $member $resetCredenti
 Invoke-IdentityRequest "/admin/users/$($memberAccount.id)/session-revocations" 204 'POST' $admin
 Invoke-IdentityRequest '/me' 401 'GET' $member
 $updated = Invoke-IdentityRequest '/auth/sign-in' 200 'POST' $member $resetCredentials
+if ($IncludeAssets) {
+    & (Join-Path $PSScriptRoot 'smoke-assets.ps1') -Admin $admin -Member $member
+}
 $deactivate = @{ name = $updated.name; role = $updated.role; active = $false; expectedUpdatedAt = $updated.updatedAt }
 $disabled = Invoke-IdentityRequest "/admin/users/$($memberAccount.id)" 200 'PATCH' $admin $deactivate
 if ($disabled.active) { throw 'Conta ainda ativa' }

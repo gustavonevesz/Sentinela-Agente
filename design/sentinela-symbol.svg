@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Sentinela — símbolo provisório</title>
+  <g fill="none" stroke="#2684FF" stroke-linecap="round" stroke-width="3">
+    <path d="M10 54 53 11M54 54 11 11"/>
+  </g>
+  <path fill="#2684FF" d="m55 5-13 5 8 8zm-46 0 13 5-8 8z"/>
+  <path fill="#111C2D" stroke="#22D6A0" stroke-linejoin="round" stroke-width="3" d="M32 8c-11 0-18 9-18 19v11l9 9v9h7V36l-8-4v-5l10 4 10-4v5l-8 4v20h7v-9l9-9V27c0-10-7-19-18-19Z"/>
+  <path fill="none" stroke="#22D6A0" stroke-linecap="round" stroke-width="3" d="M32 9v14"/>
+</svg>

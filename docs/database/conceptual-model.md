@@ -1,0 +1,26 @@
+# Modelo conceitual de dados
+
+Proposta para PostgreSQL. Os nomes são conceituais. A modelagem física, as migrations e as volumetrias serão revisadas com a implementação de cada módulo.
+
+| Domínio | Entidades e relações | Invariantes |
+| --- | --- | --- |
+| Identity | Usuário 1:N sessões, N:N papéis, papel N:N permissões, usuário 1:N desafios de recuperação | Login normalizado único. Desativação revoga sessões. Desafio tem hash, validade e consumo único. Histórico retém referência de autoria |
+| Assets | Patrimônio 1:N vínculos temporais de setor, setor 1:N vínculos. Substituição relaciona patrimônio anterior e sucessor | UUID imutável e código textual único com formato institucional. No máximo um vínculo de setor vigente. Transferência fecha e abre vínculos na mesma transação |
+| Agent Management | Patrimônio 1:N instalações, instalação 1:N credenciais e versão observada, autorização de enrollment vinculada ao patrimônio e ao setor solicitado | No máximo uma instalação vigente por patrimônio. Rotação é rastreada. Reativação e revogação anterior são atômicas. Autorização consumida uma vez |
+| Inventory | Patrimônio tem projeção atual e 1:N observações relevantes. Observação contém origem da instalação, dados de hardware, sessões e contas autorizadas, interfaces 1:N endereços e respectivas configurações | Distinguir horário observado do recebido. Evento antigo não sobrescreve projeção recente. Dedupe por instalação e ID da observação. Hardware é evidência complementar |
+| IPAM | Contexto 1:N sub-redes, sub-rede 1:N faixas. Identidade do endereço combina contexto e IP. Endereço tem reservas, alocações e evidências observadas de uso | Usar `inet` para endereços e `cidr` para redes, com endereço normalizado sem prefixo de interface na chave. Preservar múltiplas observações conflitantes. Uma única reserva ativa por endereço/contexto |
+| Pulse | Instalação 1:1 estado corrente, 1:N transições relevantes. Janelas de cobertura representam disponibilidade do monitoramento | Atualizar último recebimento usando relógio do servidor. Separar cobertura da comunicação do ativo. Falta de observação não muda ciclo de vida |
+| Alerts | Ocorrência 1:N evidências, N:N ativos/fontes. Ocorrência 1:N notificações por destinatário | Controlar transições, autoria e encerramento. Dispensar notificação afeta o destinatário. Repetição da evidência não multiplica ocorrências abertas da mesma chave |
+| Operações | Operação 1:N tentativas/evidências e transições, com usuário solicitante, autorização, instalação vinculada e prazo | Mudança verificada precede sucesso. Reenvios reutilizam ID e parâmetros. Separar resultado desconhecido e falha. Operações mutuamente exclusivas no mesmo alvo devem ser serializadas |
+| Audit | Evento com ator, alvo, origem, valores relevantes, resultado e correlação. Histórico operacional tem permissões e finalidade próprias | Auditar a mutação administrativa na mesma transação quando local. Papel da aplicação tem permissão restrita para gravar auditoria, sem editar ou excluir eventos |
+| Calendário e Energy | Calendário 1:N períodos e exceções. Política 1:N revisões com alvos, precedência, validade e autorizações. Revisão 1:N avaliações e tentativas de execução | Precedência proposta: bloqueio de segurança e criticidade, exceção explícita, equipamento, setor e padrão. Política expirou ou elegibilidade incerta implica impedimento |
+| Analytics e Notifications | Agendamento 1:N revisões e destinatários. Período 1:N execuções por agendamento. Execução 1:N artefatos e entregas, entrega 1:N tentativas | Uma execução programada por agendamento/período. Revisão e destinatários são congelados na execução. Reenvio explícito auditado. Deduplicar trabalho por entrega |
+
+## Integridade e concorrência
+
+- Use chaves estrangeiras, validação de formato e índices exclusivos condicionais para vínculos e instalações vigentes. Fechar o vínculo antes de abrir o sucessor dentro da transação. Controle a versão do agregado para impedir edição perdida.
+- Reserve IP em transação por endereço/contexto com verificação de ocupação, validade da evidência e regras da faixa. Restrição de unicidade decide corridas. Conflitos de observação são preservados para investigação. A representação de endereços pode ser esparsa para evitar materialização de redes grandes.
+- Indexe patrimônio, hostname pesquisável, setor vigente, IP por contexto, última comunicação e histórico por alvo/instante/ID. Use ordenação determinística e paginação por cursor. Avalie particionamento com volume e política de retenção aprovados.
+- Trabalhos de relatório e entregas externas usam identificadores persistidos, tentativa com posse e recuperação de trabalho abandonado. Após aceitação ambígua do provedor, registre estado desconhecido e reconcilie antes de tentar novo envio.
+- Registre instantes em UTC via `timestamptz`. Mantenha fuso IANA e regras locais nos calendários e nos agendamentos. Calcule período civil usando limites locais convertidos em UTC.
+- Restrinja o papel de execução do banco. Implemente migrations versionadas e verificáveis em banco descartável. Retenção e restauração, incluindo arquivos de relatórios e dados necessários à recuperação, são provas da Fase 09.

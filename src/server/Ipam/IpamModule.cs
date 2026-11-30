@@ -166,6 +166,8 @@ internal static class IpamModule
             var reservation = await db.AddressReservations.FindAsync([id], context.RequestAborted);
             if (reservation is null) return Results.NotFound();
             if (reservation.ReleasedAt is not null) return Results.NoContent();
+            if (await db.Operations.AnyAsync(item => item.ReservationId == id && item.FinishedAt == null, context.RequestAborted))
+                return Conflict("A reserva está vinculada a uma operação em aberto. Revise a operação antes de liberar.");
             reservation.ReleasedAt = now;
             writer.Record(context, reservation.ContextId, actor, now, "ipam.released", reservation.Address, "released", asset: false);
             return Results.NoContent();

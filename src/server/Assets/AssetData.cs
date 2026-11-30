@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Sentinela.Server.Agents;
 using Sentinela.Server.Ipam;
+using Sentinela.Server.Operations;
 
 namespace Sentinela.Server.Assets;
 
@@ -25,11 +26,14 @@ internal sealed class AssetData(DbContextOptions<AssetData> options) : DbContext
     public DbSet<IpIncident> IpIncidents => Set<IpIncident>();
     public DbSet<IpIncidentEvent> IpIncidentEvents => Set<IpIncidentEvent>();
     public DbSet<IpDismissal> IpDismissals => Set<IpDismissal>();
+    public DbSet<DeviceOperation> Operations => Set<DeviceOperation>();
+    public DbSet<DeviceOperationReceipt> OperationReceipts => Set<DeviceOperationReceipt>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         AgentData.Map(model);
         IpamSchema.Map(model);
+        OperationSchema.Map(model);
         model.Entity<Sector>(entity =>
         {
             entity.ToTable("sectors", "assets");

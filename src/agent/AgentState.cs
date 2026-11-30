@@ -15,6 +15,7 @@ internal sealed class AgentState
     public InventoryInput? PendingInventory { get; set; }
     public DateTimeOffset? LastSyncAt { get; set; }
     public LocalAgentStatus? CachedStatus { get; set; }
+    public OperationJournal? Operation { get; set; }
 }
 
 internal sealed class AgentStateStore

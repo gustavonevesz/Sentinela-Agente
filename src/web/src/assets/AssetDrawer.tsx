@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { Field, SubmitForm, value } from '../identity/Forms'
 import { formatDate, identityRequest } from '../identity/client'
 import { communicationLabels, sectorLabel, states, type AssetDetail, type AssetEvent, type AssetList, type Observation, type Page, type Sector } from './models'
+import { AssetOperations } from './AssetOperations'
 
 export function AssetDrawer({ id, sectors, canWrite, onClose, onChanged }: {
   id: string
@@ -73,6 +74,7 @@ export function AssetDrawer({ id, sectors, canWrite, onClose, onChanged }: {
           {canWrite && item.nextStates.length > 0 &&
             <AssetActions item={item} sectors={sectors} onSaved={refresh} />}
           {canWrite && item.nextStates.length > 0 && <AgentActions detail={item} onSaved={refresh} />}
+          <AssetOperations item={item} canWrite={canWrite} />
           <section className="identity-panel">
             <h3 className="mb-3 font-semibold">Histórico</h3>
             {historyError ? <p className="message-error" role="alert">{historyError}</p> : !history ? <p role="status">Carregando histórico…</p> :
@@ -239,6 +241,11 @@ function ObservationForm({ assetId, inputId, onSaved }: {
 function eventLabel(event: AssetEvent) {
   if (event.action === 'inventory.observed') return 'Observação de inventário registrada'
   if (event.action === 'ipam.interface-bound') return 'Interface vinculada ao contexto de rede'
+  if (event.action.startsWith('operation.')) {
+    if (event.action === 'operation.requested') return 'Operação solicitada'
+    if (event.action === 'operation.reviewed') return 'Operação revisada'
+    return 'Estado de operação atualizado'
+  }
   if (event.action.startsWith('agent.')) {
     const descriptions: Record<string, string> = {
       'agent.enrollment-issued': 'Autorização de cadastro emitida',

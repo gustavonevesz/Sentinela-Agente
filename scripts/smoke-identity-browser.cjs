@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs')
 const { chromium } = require(process.env.SENTINELA_BROWSER_MODULE)
 
 async function run() {
-  const { origin, login, password, assets, ipam } = JSON.parse(readFileSync(0, 'utf8'))
+  const { origin, login, password, assets, ipam, operations } = JSON.parse(readFileSync(0, 'utf8'))
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage()
@@ -20,7 +20,7 @@ async function run() {
     await page.getByRole('button', { name: 'Ocultar senha' }).click()
     await page.getByRole('button', { name: 'Entrar' }).click()
     await page.getByRole('heading', { name: 'Patrimônios e inventário' }).waitFor()
-    if (assets) await verifyAssetDashboard(page)
+    if (assets) await verifyAssetDashboard(page, operations)
     if (ipam) await verifyIpam(page)
     await page.getByRole('button', { name: 'Estado do sistema' }).click()
     await page.getByRole('heading', { name: 'Estado do sistema' }).waitFor()
@@ -37,7 +37,7 @@ async function run() {
   }
 }
 
-async function verifyAssetDashboard(page) {
+async function verifyAssetDashboard(page, operations) {
   await page.getByText('Gerenciar setores', { exact: true }).click()
   await page.getByLabel('Nome do setor', { exact: true }).fill('Setor visual')
   await page.getByRole('button', { name: 'Criar setor' }).click()
@@ -49,6 +49,11 @@ async function verifyAssetDashboard(page) {
   const drawer = page.getByRole('dialog')
   await drawer.getByRole('heading', { name: 'PC900001' }).waitFor()
   await drawer.getByText('Ainda sem monitoramento', { exact: true }).waitFor()
+  if (operations) {
+    await drawer.getByText('Operações controladas', { exact: true }).click()
+    await drawer.getByText('Nenhuma operação registrada.', { exact: true }).waitFor()
+    console.log('PASS operations browser history and empty state')
+  }
   await page.keyboard.press('Escape')
   await drawer.waitFor({ state: 'hidden' })
   const filter = page.getByRole('button', { name: 'Setor visual', exact: true })

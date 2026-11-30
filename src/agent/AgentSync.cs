@@ -6,7 +6,8 @@ using Sentinela.Contracts;
 namespace Sentinela.Agent;
 
 internal sealed class AgentSync(
-    AgentStateStore store, InventoryCollector collector, LocalStatus local, IConfiguration configuration, ILogger<AgentSync> log)
+    AgentStateStore store, InventoryCollector collector, LocalStatus local, IConfiguration configuration, ILogger<AgentSync> log,
+    OperationRunner operations)
 {
     public static readonly string Version = typeof(AgentSync).Assembly.GetName().Version!.ToString(3);
 
@@ -15,17 +16,23 @@ internal sealed class AgentSync(
         using var stateLock = store.Lock();
         var state = store.Load();
         var server = ValidateServer(state.Server, configuration);
-        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+        HttpClient CreateClient()
         {
-            BaseAddress = server, Timeout = TimeSpan.FromSeconds(12)
-        };
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", state.Secret);
-        http.DefaultRequestHeaders.Add(AgentProtocol.InstallationHeader, state.InstallationId.ToString());
+            var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            {
+                BaseAddress = server, Timeout = TimeSpan.FromSeconds(12)
+            };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", state.Secret);
+            client.DefaultRequestHeaders.Add(AgentProtocol.InstallationHeader, state.InstallationId.ToString());
+            return client;
+        }
+        using var http = CreateClient();
         local.Set(state.CachedStatus is { } previous ? previous with { Communication = "connecting", Version = Version }
             : new LocalAgentStatus(state.Code, null, null, null, null, "connecting", state.LastSyncAt, Version));
 
         var failures = 0;
         var refresh = true;
+        await operations.RecoverInterruptedAsync(state, cancellation);
         if (!once) await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(0, 15000)), cancellation);
         while (!cancellation.IsCancellationRequested)
         {
@@ -59,6 +66,17 @@ internal sealed class AgentSync(
                     store.Save(state);
                     await SendInventoryAsync(http, state, cancellation);
                 }
+                await operations.TickAsync(http, CreateClient, state, async () =>
+                {
+                    if (state.PendingInventory is null)
+                    {
+                        state.PendingInventory = collector.Collect();
+                        store.Save(state);
+                    }
+                    var id = state.PendingInventory.Id;
+                    await SendInventoryAsync(http, state, cancellation);
+                    return id;
+                }, cancellation);
 
                 var recovered = failures > 0;
                 failures = 0;

@@ -20,6 +20,8 @@ if (backgroundTest && (pipeName is null || !Regex.IsMatch(pipeName, @"\ASentinel
 builder.Services.AddSingleton(new LocalPipeAddress(pipeName!));
 builder.Services.AddSingleton<LocalStatus>();
 builder.Services.AddSingleton<AgentSync>();
+builder.Services.AddSingleton<WindowsOperations>();
+builder.Services.AddSingleton<OperationRunner>();
 builder.Services.AddHostedService<LocalAgentPipe>();
 builder.Services.AddHostedService<AgentWorker>();
 using var host = builder.Build();

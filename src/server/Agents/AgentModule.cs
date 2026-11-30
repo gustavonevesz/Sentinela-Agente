@@ -4,6 +4,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Sentinela.Contracts;
 using Sentinela.Server.Assets;
 using Sentinela.Server.Identity;
+using Sentinela.Server.Operations;
 using static Sentinela.Server.Identity.IdentityPolicy;
 
 namespace Sentinela.Server.Agents;
@@ -72,7 +73,7 @@ internal static class AgentModule
     }
 
     private static async Task<IResult> EnrollAsync(AgentEnrollment input, HttpContext context, IHostEnvironment host,
-        AssetData db, AssetWriter writer, PulseStatus pulse)
+        AssetData db, AssetWriter writer, PulseStatus pulse, IConfiguration config)
     {
         var credential = ReadCredential(context, host);
         if (credential is null || input.InstallationId != credential.InstallationId || !ValidToken(input.Ticket) ||
@@ -129,6 +130,7 @@ internal static class AgentModule
             }
             writer.Record(context, asset.Id, grant.ActorId, now, previous is null ? "agent.enrolled" : "agent.reactivated",
                 previous?.Id.ToString(), added.Id.ToString());
+            await OperationModule.RequestEnrollmentHostnameAsync(db, writer, context, asset, added, grant.ActorId, now, config);
             return Results.NoContent();
         });
     }
@@ -184,7 +186,7 @@ internal static class AgentModule
             return result;
         });
 
-    private static async Task<IResult> WithInstallationAsync(HttpContext context, IHostEnvironment host, AssetData db,
+    internal static async Task<IResult> WithInstallationAsync(HttpContext context, IHostEnvironment host, AssetData db,
         Func<AgentInstallation, CancellationToken, Task<IResult>> operation)
     {
         var credential = ReadCredential(context, host);

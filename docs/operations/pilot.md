@@ -33,6 +33,10 @@ A geração concorrente de PDF e Excel levou 351 ms. A API acumulou 14,2 s de CP
 
 ## VM e piloto controlado
 
+Comece pela edição e pela versão do Windows 10 mais comuns no parque. Registre edição, versão, build e arquitetura do equipamento de referência e use uma imagem equivalente na VM. Em seguida, repita a validação do agente e da interface em Windows 11, num host compatível, antes de aprovar a distribuição para esse grupo. [Requisitos para VMs Windows 11](https://learn.microsoft.com/en-us/windows/whats-new/windows-11-requirements)
+
+Registre separadamente os resultados funcionais do agente e a cobertura de suporte do sistema e do runtime. Para Windows 10, confirme se a edição está no ciclo de suporte ou recebe atualizações estendidas e se aparece na matriz do .NET 10. O pacote de laboratório inclui o runtime x64. [Ciclo de versões do Windows 10](https://learn.microsoft.com/en-us/windows/release-health/release-information) · [Atualizações de segurança estendidas](https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates) · [Versões de Windows suportadas pelo .NET](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions)
+
 | Etapa | Evidência para revisão |
 | --- | --- |
 | Revisão independente | Revisor designado valida papéis, identidade administrativa e MFA, revogação, IPC com conta comum, coleta mínima, proteção de backup e fronteiras TLS. A TI resolve achados críticos antes de ingressar estações. |

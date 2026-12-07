@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, Boxes, ChartNoAxesCombined, LogOut, Network, Shield, TriangleAlert, UserRound, Zap } from 'lucide-react'
+import { Activity, Boxes, ChartNoAxesCombined, Download, LogOut, Network, Shield, TriangleAlert, UserRound, Zap } from 'lucide-react'
 import mark from '../../../design/sentinela-symbol.svg'
 import { SystemHealth } from './SystemHealth'
 import { AssetDashboard } from './assets/AssetDashboard'
@@ -127,7 +127,14 @@ function App() {
           onClick={() => setView('directory')}><Shield size={16} aria-hidden="true" /> Usuários e permissões</button>}
       </nav>}
       {error && <p className="message-error mb-5" role="alert">{error}</p>}
-      {selected === 'assets' && <AssetDashboard canWrite={canManageAssets} />}
+      {selected === 'assets' && <>
+        {canManageAssets && <div className="mb-4 flex justify-end">
+          <a className="secondary-button" href="/api/v1/agent/download/windows-x64" download>
+            <Download size={16} aria-hidden="true" /> Baixar agente Windows (x64)
+          </a>
+        </div>}
+        <AssetDashboard canWrite={canManageAssets} />
+      </>}
       {selected === 'ipam' && <IpMap canWrite={canManageAssets} />}
       {selected === 'incidents' && <IpIncidents canWrite={canManageAssets} selected={incident} onSelected={setIncident}
         revision={alertRevision} onChanged={refreshAlerts} />}

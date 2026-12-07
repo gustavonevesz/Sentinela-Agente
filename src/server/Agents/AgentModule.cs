@@ -21,10 +21,22 @@ internal static class AgentModule
         admin.MapPost("/enrollments", IssueAsync);
         admin.MapPost("/revocation", RevokeAsync);
 
+        app.MapGet("/api/v1/agent/download/windows-x64", DownloadWindowsAgent)
+            .RequireAuthorization(AssetManage).AddEndpointFilter<IdentityRequestFilter>();
+
         var agent = app.MapGroup("/agent/v1").WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(256 * 1024));
         agent.MapPost("/enrollments", EnrollAsync).RequireRateLimiting("agent-enrollment");
         agent.MapPost("/pulse", ReceivePulseAsync);
         agent.MapPost("/inventory-observations", ReceiveInventoryAsync);
+    }
+
+    private static IResult DownloadWindowsAgent(IConfiguration configuration)
+    {
+        var package = configuration["Agent:WindowsX64Package"];
+        if (string.IsNullOrWhiteSpace(package) || !Path.IsPathFullyQualified(package) || !File.Exists(package))
+            return Results.NotFound(new { message = "Pacote do agente ainda indisponível neste servidor." });
+
+        return Results.File(package, "application/zip", "Sentinela-Agente-Windows-x64.zip", enableRangeProcessing: true);
     }
 
     private static Task<IResult> IssueAsync(Guid id, IssueEnrollment input, HttpContext context, AssetData db, AssetWriter writer) =>

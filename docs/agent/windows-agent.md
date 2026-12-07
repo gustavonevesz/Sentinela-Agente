@@ -4,6 +4,8 @@ O Worker `src/agent` executa em primeiro plano ou sob o Windows Service Control 
 
 ## Cadastro em desenvolvimento
 
+Configure `Agent__WindowsX64Package` com o caminho absoluto do ZIP aprovado, em um diretório privado fora da raiz web. Em **Patrimônios**, a conta administrativa pode usar **Baixar agente Windows (x64)**. O download requer a mesma sessão administrativa usada para emitir a autorização de cadastro.
+
 1. Cadastre o patrimônio em um setor ativo. Como administrador, abra os detalhes e emita a autorização na seção **Cadastro do agente**. Confira o código da etiqueta. A autorização é vinculada ao setor vigente, expira em 15 minutos e só pode ativar uma instalação.
 2. Prepare a identidade pela linha de comando, fornecendo a autorização pela entrada padrão. A identidade local inclui UUID e segredo aleatório de 256 bits. O segredo é gerado no agente e persistido com DPAPI `CurrentUser`, sob a conta que vai executar o Worker.
 3. Execute o Worker sob a mesma conta. A interface local pode consultar seu estado ou pedir nova coleta após o Worker subir.

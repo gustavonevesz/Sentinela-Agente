@@ -3,12 +3,12 @@ using System.Text.RegularExpressions;
 using Sentinela.Agent;
 using Sentinela.Contracts;
 
-var prepare = args.Length == 3 && args[0] == "--prepare";
+var prepare = args.Length is 2 or 3 && args[0] == "--prepare";
 var once = args is ["--once"] or ["--once", "--synthetic"];
 var backgroundTest = args is ["--run-synthetic"];
 var synthetic = backgroundTest || args is ["--once", "--synthetic"];
 if (!prepare && !once && !backgroundTest && args.Length != 0)
-    throw new ArgumentException("Uso: --prepare <origem> <patrimônio> ou --once [--synthetic].");
+    throw new ArgumentException("Uso: --prepare <origem> [patrimônio] ou --once [--synthetic].");
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = [], ContentRootPath = AppContext.BaseDirectory });
 builder.Services.AddWindowsService(options => options.ServiceName = "Sentinela Agent");
@@ -29,11 +29,20 @@ using var host = builder.Build();
 if (prepare)
 {
     var server = AgentSync.ValidateServer(args[1], builder.Configuration);
-    var code = args[2];
+    var hostname = Environment.MachineName;
+    var code = args.Length == 3 ? args[2] : hostname.ToUpperInvariant();
+    if (!Regex.IsMatch(code, @"\APC[0-9]{6}\z", RegexOptions.CultureInvariant))
+        throw new InvalidOperationException(
+            "O patrimônio deve ter PC seguido de seis dígitos. Informe o código da etiqueta em --prepare <origem> <patrimônio>.");
+
+    if (!string.Equals(hostname, code, StringComparison.OrdinalIgnoreCase))
+        Console.WriteLine($"Nome atual: {hostname}. Nome esperado: {code}. Após sincronizar, a correção pode ser solicitada no painel.");
+    else if (args.Length == 2)
+        Console.WriteLine($"Patrimônio identificado pelo nome do computador: {code}.");
+
     var ticket = Console.ReadLine()?.Trim();
-    if (!Regex.IsMatch(code, @"\APC[0-9]{6}\z", RegexOptions.CultureInvariant) ||
-        ticket?.Length != 64 || !ticket.All(Uri.IsHexDigit))
-        throw new InvalidOperationException("Patrimônio ou autorização de cadastro inválidos.");
+    if (ticket?.Length != 64 || !ticket.All(Uri.IsHexDigit))
+        throw new InvalidOperationException("Autorização de cadastro inválida.");
 
     var store = host.Services.GetRequiredService<AgentStateStore>();
     using var stateLock = store.Lock();

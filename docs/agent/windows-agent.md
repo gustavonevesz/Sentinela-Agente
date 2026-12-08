@@ -4,6 +4,8 @@ O Worker `src/agent` executa em primeiro plano ou sob o Windows Service Control 
 
 ## Cadastro em desenvolvimento
 
+Se o hostname já segue o padrão `PC` + seis dígitos, o técnico pode omitir o patrimônio em `--prepare <origem HTTPS do Sentinela>`. O agente usa o hostname como código e o servidor confere se ele corresponde à autorização emitida para o patrimônio e o setor. Se o nome estiver fora do padrão ou pertencer a outro patrimônio, informe o código correto da etiqueta. Depois da primeira sincronização, confira a divergência no painel e use **Padronizar hostname** conforme o procedimento de operações controladas.
+
 Configure `Agent__WindowsX64Package` com o caminho absoluto do ZIP aprovado, em um diretório privado fora da raiz web. Em **Patrimônios**, a conta administrativa pode usar **Baixar agente Windows (x64)**. O download requer a mesma sessão administrativa usada para emitir a autorização de cadastro.
 
 1. Cadastre o patrimônio em um setor ativo. Como administrador, abra os detalhes e emita a autorização na seção **Cadastro do agente**. Confira o código da etiqueta. A autorização é vinculada ao setor vigente, expira em 15 minutos e só pode ativar uma instalação.

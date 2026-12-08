@@ -12,8 +12,20 @@ Invoke-IdentityRequest '/sectors' 409 'POST' $Admin @{ name = 'laboratorio'; flo
 $null = Invoke-IdentityRequest "/sectors/$($first.id)" 200 'GET' $Member
 Write-Host 'PASS assets RBAC and sectors by floor'
 
+$unused = Invoke-IdentityRequest '/sectors' 201 'POST' $Admin @{ name = 'Setor cadastrado por engano'; color = '#223344' }
+$deleteSector = "/sectors/$($unused.id)?expectedVersion="
+Invoke-IdentityRequest "$deleteSector$($unused.version)" 403 'DELETE' $Member
+Invoke-IdentityRequest "$deleteSector$([guid]::NewGuid())" 409 'DELETE' $Admin
+Invoke-IdentityRequest "$deleteSector$($unused.version)" 204 'DELETE' $Admin
+Invoke-IdentityRequest "/sectors/$($unused.id)" 404 'GET' $Member
+if ((Test-Sql "SELECT EXISTS(SELECT 1 FROM audit.asset_events WHERE ""SubjectId"" = '$($unused.id)' AND ""Action"" = 'sector.deleted');") -ne 't') {
+    throw 'Exclusao de setor sem auditoria'
+}
+Write-Host 'PASS sector deletion permissions, version and audit'
+
 Invoke-IdentityRequest '/assets' 400 'POST' $Admin @{ code = 'PC001'; sectorId = $first.id }
 $a = Invoke-IdentityRequest '/assets' 201 'POST' $Admin @{ code = 'PC000001'; sectorId = $first.id }
+Invoke-IdentityRequest "/sectors/$($first.id)?expectedVersion=$($first.version)" 409 'DELETE' $Admin
 $b = Invoke-IdentityRequest '/assets' 201 'POST' $Admin @{ code = 'PC100000'; sectorId = $first.id }
 Invoke-IdentityRequest '/assets' 409 'POST' $Admin @{ code = 'PC000001'; sectorId = $second.id }
 $list = Invoke-IdentityRequest "/assets?sectorId=$($first.id)" 200 'GET' $Member

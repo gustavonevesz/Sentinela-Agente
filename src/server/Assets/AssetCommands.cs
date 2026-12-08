@@ -19,6 +19,27 @@ internal static class AssetCommands
     public static Task<IResult> UpdateSectorAsync(Guid id, SectorInput input, HttpContext context, AssetData db, AssetWriter writer) =>
         SaveSectorAsync(id, input, context, db, writer);
 
+    public static Task<IResult> DeleteSectorAsync(Guid id, Guid expectedVersion, HttpContext context, AssetData db, AssetWriter writer) =>
+        writer.RunAsync(context, async (actor, now) =>
+        {
+            var cancellation = context.RequestAborted;
+            var sector = await db.Sectors.FindAsync([id], cancellation);
+            if (sector is null) return Results.NotFound();
+            if (sector.Version != expectedVersion) return Stale();
+
+            if (await db.Assignments.AnyAsync(item => item.SectorId == id, cancellation) ||
+                await db.Enrollments.AnyAsync(item => item.SectorId == id, cancellation) ||
+                await db.CalendarDays.AnyAsync(item => item.SectorId == id, cancellation) ||
+                await db.EnergyPolicies.AnyAsync(item => item.Scope == "sector" && item.Target == id, cancellation))
+            {
+                return Conflict("O setor tem vínculos ou histórico. Desmarque Setor ativo e salve para desativá-lo.");
+            }
+
+            db.Sectors.Remove(sector);
+            writer.Record(context, id, actor, now, "sector.deleted", SectorLabel(sector), "Excluído", asset: false);
+            return Results.NoContent();
+        });
+
     private static Task<IResult> SaveSectorAsync(Guid? id, SectorInput input, HttpContext context, AssetData db, AssetWriter writer)
     {
         if (!ValidText(input.Name, 120) || !OptionalText(input.Floor, 40) || !ValidColor(input.Color)

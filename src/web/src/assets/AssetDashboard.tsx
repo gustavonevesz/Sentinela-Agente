@@ -138,7 +138,10 @@ export function AssetDashboard({ canWrite }: { canWrite: boolean }) {
           </SubmitForm>
         </div>
       </details>
-      <SectorEditor sectors={sectors} onSaved={refresh} />
+      <SectorEditor sectors={sectors} onSaved={refresh} onDeleted={id => {
+        if (sector === id) { setSector(''); setPage(1) }
+        refresh()
+      }} />
     </div>}
     {selected && <AssetDrawer key={selected} id={selected} sectors={sectors} canWrite={canWrite}
       onClose={() => setSelected(undefined)} onChanged={refresh} />}

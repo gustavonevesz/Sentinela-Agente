@@ -34,6 +34,7 @@ internal static class AssetModule
         var writes = api.MapGroup("").RequireAuthorization(AssetManage).RequireRateLimiting("asset-write");
         writes.MapPost("/sectors", AssetCommands.CreateSectorAsync);
         writes.MapPatch("/sectors/{id:guid}", AssetCommands.UpdateSectorAsync);
+        writes.MapDelete("/sectors/{id:guid}", AssetCommands.DeleteSectorAsync);
         writes.MapPost("/assets", AssetCommands.CreateAssetAsync);
         writes.MapPost("/assets/{id:guid}/transfers", AssetCommands.TransferAsync);
         writes.MapPost("/assets/{id:guid}/state", AssetCommands.ChangeStateAsync);

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Sentinela.Contracts;
 
 namespace Sentinela.Agent;
@@ -10,6 +11,7 @@ internal sealed class AgentSync(
     OperationRunner operations)
 {
     public static readonly string Version = typeof(AgentSync).Assembly.GetName().Version!.ToString(3);
+    private string? confirmedNetwork;
 
     public async Task RunAsync(bool once, CancellationToken cancellation)
     {
@@ -59,10 +61,12 @@ internal sealed class AgentSync(
 
                 if (state.PendingInventory is not null)
                     await SendInventoryAsync(http, state, cancellation);
-                if (refresh || receipt.RequestInventory || state.LastSyncAt is null ||
+                var network = collector.ReadNetwork();
+                if (refresh || receipt.RequestInventory || confirmedNetwork != NetworkStamp(network.Hostname, network.Interfaces) ||
+                    state.LastSyncAt is null ||
                     state.LastSyncAt <= DateTimeOffset.UtcNow.AddSeconds(-Math.Clamp(receipt.InventorySeconds, 10, 86400)))
                 {
-                    state.PendingInventory = collector.Collect();
+                    state.PendingInventory = collector.Collect(network);
                     store.Save(state);
                     await SendInventoryAsync(http, state, cancellation);
                 }
@@ -70,7 +74,7 @@ internal sealed class AgentSync(
                 {
                     if (state.PendingInventory is null)
                     {
-                        state.PendingInventory = collector.Collect();
+                        state.PendingInventory = collector.Collect(collector.ReadNetwork());
                         store.Save(state);
                     }
                     var id = state.PendingInventory.Id;
@@ -117,6 +121,7 @@ internal sealed class AgentSync(
         RequireSuccess(result);
         state.PendingInventory = null;
         state.LastSyncAt = DateTimeOffset.UtcNow;
+        confirmedNetwork = NetworkStamp(pending.Hostname, pending.Interfaces!);
         var network = pending.Interfaces!.FirstOrDefault(item => item?.Addresses?.Length > 0);
         var status = local.Status! with { Hostname = pending.Hostname, PrimaryAddress = network?.Addresses?[0],
             Dhcp = network?.Dhcp, LastSyncAt = state.LastSyncAt };
@@ -124,6 +129,13 @@ internal sealed class AgentSync(
         store.Save(state);
         local.Set(status);
     }
+
+    private static string NetworkStamp(string? hostname, InterfaceInput?[] interfaces) =>
+        JsonSerializer.Serialize(new
+        {
+            Hostname = hostname?.ToUpperInvariant(),
+            Interfaces = interfaces.Select(item => JsonSerializer.Serialize(item)).Order(StringComparer.Ordinal)
+        });
 
     private static async Task<HttpResponseMessage> PostAsync<T>(HttpClient http, string route, T input, CancellationToken cancellation)
     {

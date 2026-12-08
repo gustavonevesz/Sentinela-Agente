@@ -18,19 +18,23 @@ internal sealed class InventoryCollector(bool synthetic)
         return new(serial, uuid);
     }
 
-    public InventoryInput Collect()
+    public (string Hostname, InterfaceInput[] Interfaces) ReadNetwork() => synthetic
+        ? ("AGENTE-LAB",
+            [new("Ethernet virtual", "02:00:00:00:00:04", true, ["192.0.2.40", "2001:db8::40"], "192.0.2.1", [], true, [24, 64])])
+        : (Environment.MachineName, ReadInterfaces());
+
+    public InventoryInput Collect((string Hostname, InterfaceInput[] Interfaces) network)
     {
         var hardware = ReadHardware();
         if (synthetic)
         {
-            return new(Guid.NewGuid(), DateTimeOffset.UtcNow, "AGENTE-LAB", "Modelo sintético", "Fabricante sintético",
-                hardware.Serial, hardware.Uuid, "Windows de teste", null,
-                [new("Ethernet virtual", "02:00:00:00:00:04", true, ["192.0.2.40", "2001:db8::40"], "192.0.2.1", [], true, [24, 64])]);
+            return new(Guid.NewGuid(), DateTimeOffset.UtcNow, network.Hostname, "Modelo sintético", "Fabricante sintético",
+                hardware.Serial, hardware.Uuid, "Windows de teste", null, network.Interfaces);
         }
 
         var system = ReadWmi("SELECT Model, Manufacturer, UserName FROM Win32_ComputerSystem", "Model", "Manufacturer", "UserName");
-        return new(Guid.NewGuid(), DateTimeOffset.UtcNow, Environment.MachineName, system[0], system[1], hardware.Serial,
-            hardware.Uuid, RuntimeInformation.OSDescription.Trim(), system[2], ReadInterfaces());
+        return new(Guid.NewGuid(), DateTimeOffset.UtcNow, network.Hostname, system[0], system[1], hardware.Serial,
+            hardware.Uuid, RuntimeInformation.OSDescription.Trim(), system[2], network.Interfaces);
     }
 
     private static string?[] ReadWmi(string query, params string[] properties)
